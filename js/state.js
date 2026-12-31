@@ -10,6 +10,7 @@ export const state = {
   active: null,  // the workout in progress
   edit: null,    // a copy of a past workout being edited
   stats: { kind: 'week', offset: 0, metric: 'volume' }, // what the stats tab is showing
+  calendar: 0, // months back from this one
   routine: null, // a copy of a routine being edited
 };
 

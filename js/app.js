@@ -2,7 +2,8 @@ import { state, loadState, saveSettings } from './state.js';
 import { actions, changed, importFile, wireSearch } from './actions.js';
 import { editorView } from './views/editor.js';
 import { homeView, historyView, workoutView, exercisesView, exerciseTab, exerciseView, settingsView } from './views/pages.js';
-import { statsView, drawStats } from './views/stats.js';
+import { profileView } from './views/profile.js';
+import { drawStats } from './views/stats.js';
 import { reviewView } from './views/review.js';
 import { parseNum } from './units.js';
 import { series, volume } from './stats.js';
@@ -22,9 +23,9 @@ export const go = hash => { if (location.hash === hash) render(); else location.
 export function render() {
   const { view, id } = route(), m = mode();
   if (m && !state[m]) return location.replace('#/workout');
-  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), stats: statsView, exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
+  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: profileView, exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
-  const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises' }[view] ?? view;
+  const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises', stats: 'profile' }[view] ?? view;
   document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.hash === `#/${tab}` ? 'page' : 'false'));
   if (view === 'exercises') wireSearch(main, x => go(`#/exercise/${encodeURIComponent(x)}`), exerciseTab);
   const chart = document.getElementById('chart');

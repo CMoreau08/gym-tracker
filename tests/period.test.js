@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { range, buckets, inRange, totals, streaks, compareTo, trainingDay } from '../js/period.js';
+import { range, buckets, inRange, totals, streaks, compareTo, trainingDay, dayOffset, monthGrid, ageOn } from '../js/period.js';
 import { groupSets, muscleLoad, GROUP_NAMES } from '../js/muscles.js';
 import { BUILTIN } from '../js/exercises.js';
 
@@ -112,4 +112,26 @@ test('day arrows skip rest days, and forward always gets back to today', () => {
   assert.equal(trainingDay(ws, 0, 1, NOW), null);
   assert.equal(day(range('day', trainingDay(ws, -11, -1, NOW), NOW).start).join(), '2026,3,1,0', 'across clock changes');
   assert.equal(trainingDay(ws, -305, -1, NOW), null);
+});
+
+test('age changes on the birthday, not before', () => {
+  assert.equal(ageOn('2000-12-31', NOW), 26);
+  assert.equal(ageOn('2001-01-01', NOW), 25);
+  assert.equal(ageOn('2004-02-29', at(2026, 2, 28)), 21);
+  assert.equal(ageOn('2004-02-29', at(2026, 3, 1)), 22);
+  for (const bad of ['', undefined, 'x', '2027-01-01']) assert.equal(ageOn(bad, NOW), null);
+});
+
+test('the calendar marks days trained and starts on Monday', () => {
+  const g = monthGrid([W(at(2026, 12, 30)), W(at(2026, 12, 30, 18)), W(at(2026, 11, 30))], 0, NOW);
+  assert.equal(g.blanks, 1, 'December 2026 starts on a Tuesday');
+  assert.equal(g.days.length, 31);
+  assert.deepEqual(g.days.filter(d => d.count).map(d => [d.number, d.count, d.offset]), [[30, 2, -1]]);
+  assert.deepEqual(g.days.filter(d => d.today).map(d => d.number), [31]);
+  assert.equal(monthGrid([], -10, NOW).days.length, 28);
+});
+
+test('day offsets survive clock changes', () => {
+  assert.equal(dayOffset(at(2026, 3, 1, 23), NOW), -305);
+  assert.equal(dayOffset(NOW, NOW), 0);
 });

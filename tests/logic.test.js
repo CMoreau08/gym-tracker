@@ -4,6 +4,7 @@ import { parseNum, convert, e1rm } from '../js/units.js';
 import { BUILTIN, MUSCLES, search } from '../js/exercises.js';
 import { start, newSets, finish, toRoutine } from '../js/workout.js';
 import { lastSets, records, prKeys, series, mostUsed, exerciseTotals } from '../js/stats.js';
+import { fmtHeight } from '../js/ui.js';
 import { makeBackup, parseBackup } from '../js/backup.js';
 
 const S = (weight, reps, unit = 'lb', done = true) => ({ weight, reps, unit, done });
@@ -169,4 +170,18 @@ test('backups keep starred exercises, accept old ones without any, and reject no
   assert.deepEqual(parseBackup(make({ starred: ['squat-barbell'] })).settings.starred, ['squat-barbell']);
   assert.equal(parseBackup(make({})).settings.starred, undefined);
   for (const starred of ['x', [1], null]) assert.throws(() => parseBackup(make({ starred })), /damaged/);
+});
+
+test('backups keep the profile and reject a damaged one', () => {
+  const make = profile => makeBackup({ workouts: [], routines: [], exercises: [], settings: { unit: 'lb', rest: 90, profile } });
+  const p = { name: 'Sam', birthday: '2000-01-02', height: 177.8, weight: 180, unit: 'lb' };
+  assert.deepEqual(parseBackup(make(p)).settings.profile, p);
+  assert.deepEqual(parseBackup(make({})).settings.profile, {});
+  for (const bad of [null, 'x', { height: '5' }, { weight: 180 }, { name: 4 }, { birthday: 'soon' }]) assert.throws(() => parseBackup(make(bad)), /damaged/);
+});
+
+test('height reads naturally in both units', () => {
+  assert.equal(fmtHeight(177.8, 'lb'), '5 ft 10 in');
+  assert.equal(fmtHeight(182.8, 'lb'), '6 ft 0 in', 'never 5 ft 12 in');
+  assert.equal(fmtHeight(177.8, 'kg'), '178 cm');
 });

@@ -84,7 +84,7 @@ export function statsView() {
   const prs = [...prKeys(state.workouts)], records = list => { const ids = new Set(list.map(w => w.id)); return prs.filter(k => ids.has(k.split(':').slice(0, -2).join(':'))).length; };
   const tile = (label, value, then) => `<div><dt>${label}</dt><dd>${value}</dd>${was?.workouts ? `<small>${kind === 'day' ? 'Last time' : `${kind[0].toUpperCase() + kind.slice(1)} before`}: ${then}</small>` : ''}</div>`;
   const load = muscleLoad(workouts, exercise);
-  return `<h1>Stats</h1>
+  return `<h2 class="big" id="stats">Stats</h2>
     <div class="segment five">${KINDS.map(([k, label]) => `<label><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>
     ${kind === 'life' ? '' : `<div class="period"><button class="icon" data-act="earlier" aria-label="Earlier" ${(kind === 'day' ? prevOffset === null : r.start <= first && offset < 0) ? 'disabled' : ''}>‹</button>
       <h2>${r.label}</h2><button class="icon" data-act="later" aria-label="Later" ${offset === 0 ? 'disabled' : ''}>›</button></div>`}

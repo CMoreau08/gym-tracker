@@ -7,6 +7,8 @@ import { makeBackup, parseBackup } from './backup.js';
 import { startRest, stopRest, adjustRest } from './timer.js';
 import { esc, sheet, ask, toast } from './ui.js';
 import { exerciseList, searchBar } from './views/pages.js';
+import { profileForm, readProfile } from './views/profile.js';
+import { parseNum } from './units.js';
 import { go, render, mode, LAST_EXPORT } from './app.js';
 
 const idOf = el => el.closest('[data-id]').dataset.id;
@@ -179,6 +181,22 @@ export const actions = {
       && await destroy('workouts', id)) go('#/history');
   },
 
+  editProfile: () => sheet(profileForm(), {
+    setup: (d, close) => d.querySelector('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      let profile;
+      try { profile = readProfile(new FormData(e.target), parseNum); } catch (err) { return toast(err.message); }
+      await saveSettings({ profile });
+      close('saved');
+      render();
+    }),
+  }),
+  prevMonth() { state.calendar--; render(); }, nextMonth() { state.calendar++; render(); },
+  showDay(el) {
+    Object.assign(state.stats, { kind: 'day', offset: Number(el.dataset.offset) });
+    render();
+    document.getElementById('stats').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  },
   earlier: () => stepStats(-1), later: () => stepStats(1),
 
   newRoutine() { state.routine = { id: newId(), name: '', exercises: [] }; go('#/routine'); },

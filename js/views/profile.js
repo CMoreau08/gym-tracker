@@ -1,0 +1,72 @@
+// The profile tab: your details, a calendar of days trained, then the stats.
+import { state } from '../state.js';
+import { esc, fmtHeight, fmtDate } from '../ui.js';
+import { convert } from '../units.js';
+import { ageOn, monthGrid } from '../period.js';
+import { statsView } from './stats.js';
+
+const IN = 2.54;
+
+function details() {
+  const p = state.settings.profile, { unit } = state.settings, age = ageOn(p.birthday, Date.now());
+  const first = Math.min(...state.workouts.map(w => w.startedAt));
+  const facts = [
+    age !== null && ['Age', age],
+    p.height && ['Height', fmtHeight(p.height, unit)],
+    p.weight && ['Weight', `${convert(p.weight, p.unit, unit)} ${unit}`],
+    Number.isFinite(first) && ['Training since', fmtDate(first, { month: 'short', year: 'numeric' })],
+  ].filter(Boolean);
+  const empty = !p.name && age === null && !p.height && !p.weight;
+  return `<div class="section"><h1>${esc(p.name) || 'Profile'}</h1>${empty ? '' : '<button class="btn quiet" data-act="editProfile">Edit</button>'}</div>
+    ${facts.length ? `<dl class="stats profile">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
+    ${empty ? '<p>Add your age, height and weight.</p><button class="btn wide" data-act="editProfile">Set up profile</button>' : ''}`;
+}
+
+function calendar() {
+  const now = Date.now(), g = monthGrid(state.workouts, state.calendar, now), trained = g.days.filter(d => d.count).length;
+  const shown = state.stats.kind === 'day' ? state.stats.offset : null;
+  const cell = d => {
+    const cls = `${d.today ? 'today' : ''} ${d.offset === shown ? 'shown' : ''}`;
+    return d.count ? `<button class="${cls}" data-act="showDay" data-offset="${d.offset}" aria-label="${d.label}, ${d.count} workout${d.count > 1 ? 's' : ''}">${d.number}</button>` : `<span class="${cls}">${d.number}</span>`;
+  };
+  return `<section class="block"><div class="period"><button class="icon" data-act="prevMonth" aria-label="Previous month" ${g.start <= Math.min(now, ...state.workouts.map(w => w.startedAt)) ? 'disabled' : ''}>‹</button>
+      <h2>${g.label}</h2><button class="icon" data-act="nextMonth" aria-label="Next month" ${state.calendar === 0 ? 'disabled' : ''}>›</button></div>
+    <div class="days">${g.weekdays.map(n => `<small aria-hidden="true">${n}</small>`).join('')}${'<i></i>'.repeat(g.blanks)}${g.days.map(cell).join('')}</div>
+    <p>${trained ? `Trained on ${trained} day${trained > 1 ? 's' : ''}. Tap one to see its stats.` : 'No workouts this month.'}</p></section>`;
+}
+
+export const profileView = () => `${details()}${calendar()}${statsView()}`;
+
+export function profileForm() {
+  const p = state.settings.profile, lb = state.settings.unit === 'lb', inches = p.height ? Math.round(p.height / IN) : null;
+  const num = (label, name, value, mode = 'decimal') => `<label>${label}<input name="${name}" inputmode="${mode}" autocomplete="off" value="${value ?? ''}"></label>`;
+  return `<h2>Your profile</h2><form>
+    <label>Name<input name="name" maxlength="40" autocomplete="off" value="${esc(p.name)}"></label>
+    <label>Birthday<input type="date" name="birthday" value="${esc(p.birthday)}"></label>
+    <div class="row">${lb ? num('Feet', 'feet', inches && Math.floor(inches / 12), 'numeric') + num('Inches', 'inches', inches && inches % 12) : num('Height (cm)', 'cm', p.height && Math.round(p.height))}
+    ${num(`Weight (${state.settings.unit})`, 'weight', p.weight && convert(p.weight, p.unit, state.settings.unit))}</div>
+    <p>Fill in only what you want. This stays on your phone and in backups you export.</p>
+    <div class="stack"><button class="btn primary">Save</button><button type="button" class="btn" data-value="">Cancel</button></div></form>`;
+}
+
+/** Turn the form into a profile. Throws with a message to show if something can't be right. */
+export function readProfile(form, parseNum) {
+  const get = k => String(form.get(k) ?? '').trim(), out = {}, { unit, profile: was } = state.settings;
+  const number = (k, what) => { if (!get(k)) return null; const n = parseNum(get(k)); if (n === null) throw new Error(`Check your ${what}`); return n; };
+  if (get('name')) out.name = get('name');
+  if (get('birthday')) {
+    const age = ageOn(get('birthday'), Date.now());
+    if (age === null || age > 120) throw new Error('Check your birthday');
+    out.birthday = get('birthday');
+  }
+  const feet = number('feet', 'height'), inches = number('inches', 'height'), cm = unit === 'lb' ? ((feet ?? 0) * 12 + (inches ?? 0)) * IN : number('cm', 'height');
+  if (cm) {
+    if (cm < 50 || cm > 275) throw new Error('Check your height');
+    // Left as it was? Keep the exact value, so switching units back and forth never shifts it.
+    const same = was.height && (unit === 'lb' ? Math.round(was.height / IN) === Math.round(cm / IN) : Math.round(was.height) === cm);
+    out.height = same ? was.height : cm;
+  }
+  const weight = number('weight', 'weight');
+  if (weight) Object.assign(out, was.weight && convert(was.weight, was.unit, unit) === weight ? { weight: was.weight, unit: was.unit } : { weight, unit });
+  return out;
+}

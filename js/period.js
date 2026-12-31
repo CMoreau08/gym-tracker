@@ -26,12 +26,32 @@ export function range(kind, offset, now) {
   return { start: -Infinity, end: Infinity, label: 'Lifetime' };
 }
 
+/** Whole days from today: -1 is yesterday. Rounding absorbs clock changes. */
+export const dayOffset = (t, now) => Math.round((dayStart(t) - dayStart(now)) / 86400000) || 0;
+
+/** One month for the calendar. offset 0 is this month. */
+export function monthGrid(workouts, offset, now) {
+  const r = range('month', offset, now), mine = inRange(workouts, r), monday = weekStart(now);
+  const days = buckets('month', r, []).map((d, i) => ({ number: i + 1, label: fmt(d.start, { weekday: 'long', month: 'long', day: 'numeric' }),
+    count: inRange(mine, d).length, offset: dayOffset(d.start, now), today: d.start === dayStart(now) }));
+  return { start: r.start, label: r.label, blanks: (new Date(r.start).getDay() + 6) % 7, days,
+    weekdays: [0, 1, 2, 3, 4, 5, 6].map(i => fmt(dayStart(monday, i), { weekday: 'narrow' })) };
+}
+
+/** Age in years from "2000-12-31", or null if that isn't a past date. */
+export function ageOn(birthday, now) {
+  const [, y, m, d] = (/^(\d{4})-(\d\d)-(\d\d)$/.exec(birthday ?? '') ?? []).map(Number), [ny, nm, nd] = parts(now);
+  if (!y) return null;
+  const age = ny - y - (nm + 1 < m || (nm + 1 === m && nd < d) ? 1 : 0);
+  return age >= 0 ? age : null;
+}
+
 /** The offset of the nearest training day before (step -1) or after (step 1) this one, or null. Forward ends at today. */
 export function trainingDay(workouts, offset, step, now) {
   if (step > 0 && offset >= 0) return null;
   const from = dayStart(now, offset), today = dayStart(now), days = workouts.map(w => dayStart(w.startedAt)).filter(d => d <= today);
   const to = step < 0 ? Math.max(...days.filter(d => d < from)) : Math.min(today, ...days.filter(d => d > from));
-  return Number.isFinite(to) ? Math.round((to - today) / 86400000) || 0 : null; // rounding absorbs clock changes
+  return Number.isFinite(to) ? dayOffset(to, now) : null;
 }
 
 export const inRange = (workouts, { start, end }) => workouts.filter(w => w.startedAt >= start && w.startedAt < end);

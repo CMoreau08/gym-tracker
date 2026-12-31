@@ -21,6 +21,12 @@ export const fmtSet = (s, unit) =>
 
 export const fmtVolume = (n, unit) => `${n.toLocaleString()} ${unit}`;
 
+/** Height is kept in cm. Shown in feet and inches alongside pounds. */
+export const fmtHeight = (cm, unit) => {
+  const inches = Math.round(cm / 2.54);
+  return unit === 'kg' ? `${Math.round(cm)} cm` : `${Math.floor(inches / 12)} ft ${inches % 12} in`;
+};
+
 let toastTimer;
 export function toast(text) {
   const el = document.getElementById('toast');

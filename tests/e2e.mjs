@@ -216,7 +216,7 @@ try {
   });
 
   await step('stats', async () => {
-    await tab('Stats');
+    await tab('Profile');
     await see('This week');
     const tile = async name => (await page.locator('.totals div', { has: page.getByText(name, { exact: true }) }).locator('dd').innerText()).trim();
     assert.equal(await tile('Workouts'), '2');
@@ -251,6 +251,38 @@ try {
     await tap('Later');
     await see('This week');
     assert.equal(await tile('Workouts'), '2');
+  });
+
+  await step('profile and calendar', async () => {
+    await tab('Profile');
+    await tap('Set up profile');
+    const d = page.locator('dialog');
+    await d.getByLabel('Name').fill('<b>Sam</b>');
+    await d.getByLabel('Birthday').fill('2990-01-01');
+    await tap('Save');
+    await see('Check your birthday');
+    const year = new Date().getFullYear();
+    await d.getByLabel('Birthday').fill(`${year - 30}-01-01`);
+    await d.getByLabel('Feet').fill('5'); await d.getByLabel('Inches').fill('10');
+    await d.getByLabel('Weight').fill('180');
+    await overflow('profile form');
+    await tap('Save');
+    await d.waitFor({ state: 'detached' });
+    await see('<b>Sam</b>');
+    const fact = name => page.locator('.profile div', { has: page.getByText(name, { exact: true }) }).locator('dd').innerText();
+    assert.deepEqual([await fact('Age'), await fact('Height'), await fact('Weight')], ['30', '5 ft 10 in', '180 lb']);
+    await page.reload();
+    await see('<b>Sam</b>');
+    await tap('Edit');
+    assert.equal(await d.getByLabel('Inches').inputValue(), '10');
+    await tap('Cancel');
+    assert.equal(await page.locator('.days button').count(), 1, 'one day trained');
+    await page.locator('.days button').click();
+    await page.waitForFunction(() => document.querySelector('[name=kind]:checked').value === 'day');
+    await see('Today');
+    assert.equal(await page.getByRole('button', { name: 'Next month' }).isDisabled(), true);
+    assert.equal(await page.evaluate(() => { const y = q => document.querySelector(q).getBoundingClientRect().top; return y('.profile') < y('.days') && y('.days') < y('[name=kind]'); }), true, 'details, calendar, stats');
+    await overflow('profile');
   });
 
   await step('star exercises, and see suggested ones first', async () => {
@@ -307,6 +339,8 @@ try {
     await tab('Exercises');
     await see('Suggested');
     assert.equal(await page.locator('.suggested .star[aria-pressed=true]').count(), 2, 'stars come back from a backup');
+    await tab('Profile');
+    await see('5 ft 10 in');
     await tab('History');
     await cards(2);
   });
