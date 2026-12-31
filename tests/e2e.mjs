@@ -550,8 +550,13 @@ try {
       await page.locator('main h1', { hasText: t }).waitFor();
       await overflow(`${t} heading`);
     }
-    const [bar, band] = await page.evaluate(() => [document.querySelector('meta[name=theme-color]').content, getComputedStyle(document.body).backgroundColor]);
-    assert.equal(band, `rgb(${[1, 3, 5].map(i => parseInt(bar.slice(i, i + 2), 16)).join(', ')})`, 'status bar matches');
+    // Only the profile has a colour bar, and the phone's status bar follows it.
+    const look = () => page.evaluate(() => [document.querySelector('meta[name=theme-color]').content, getComputedStyle(document.querySelector('.top')).backgroundColor]);
+    assert.deepEqual(await look(), ['#ffffff', 'rgba(0, 0, 0, 0)']);
+    await tab('Profile');
+    const [bar, band] = await look();
+    assert.equal(band, `rgb(${[1, 3, 5].map(i => parseInt(bar.slice(i, i + 2), 16)).join(', ')})`);
+    assert.notEqual(bar, '#ffffff');
   });
 
   await step('lift goals, body weight and badges', async () => {

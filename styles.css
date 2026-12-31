@@ -69,6 +69,9 @@ form label { margin-top: 12px; }
 main:has(.top) { padding-top: 0; }
 .top h1 { margin: 0; font-size: 2rem; min-width: 0; color: var(--link); } .top .line { display: flex; align-items: center; gap: 12px; min-height: 44px; } .top .line h1 { flex: 1; }
 .top .stats { margin: 12px 0 0; } .top .btn { flex: none; } .top .poster strong { color: var(--link); }
+/* The profile alone has a colour bar. The shadow carries it to the edges of a wide screen. */
+.top.band { background: var(--brand); color: #fff; margin-bottom: 8px; padding-bottom: 16px; box-shadow: 0 0 0 100vmax var(--brand); clip-path: inset(0 -100vmax); }
+.band h1, .band .back, .band .btn.quiet, .band .stats dt { color: #fff; } .band :focus-visible { outline-color: #fff; }
 .avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--link); color: var(--bg); font-size: 1.125rem; font-weight: 700; }
 .avatar svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 @media (max-width: 350px) { .top h1 { font-size: 1.375rem; } .top .line { gap: 8px; } }

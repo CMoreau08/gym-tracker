@@ -32,6 +32,7 @@ export function render() {
   if (['workout', 'history', 'exercises', 'settings'].includes(view)) state.from = view;
   const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: profileView, badges: badgesView, recap: () => recapView(id), exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
+  paintStatusBar();
   const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises', stats: 'profile', badges: 'profile', recap: 'profile' }[view] ?? view;
   document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.hash === `#/${tab}` ? 'page' : 'false'));
   if (view === 'exercises') wireSearch(main, x => go(`#/exercise/${encodeURIComponent(x)}`), exerciseTab);

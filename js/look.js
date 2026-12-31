@@ -4,10 +4,16 @@
   const KEY = 'gym.look', dark = matchMedia('(prefers-color-scheme: dark)');
   let look = {};
   try { look = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* first run */ }
+  /** The strip behind the clock matches the top of the page: the accent on the profile, plain elsewhere. */
+  const paintStatusBar = window.paintStatusBar = () => {
+    const root = document.documentElement;
+    document.querySelector('meta[name=theme-color]').content = document.querySelector('.band') ? getComputedStyle(root).getPropertyValue('--brand').trim()
+      : root.dataset.theme === 'dark' ? '#000000' : '#ffffff';
+  };
   const apply = () => {
     const theme = ['light', 'dark'].includes(look.theme) ? look.theme : dark.matches ? 'dark' : 'light';
     Object.assign(document.documentElement.dataset, { theme, accent: look.accent ?? 'blue' });
-    document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#000000' : '#ffffff';
+    paintStatusBar();
   };
   dark.addEventListener('change', apply);
   window.setLook = ({ theme, accent }) => {

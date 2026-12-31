@@ -21,7 +21,7 @@ function details() {
     Number.isFinite(first) && ['Member for', timeSince(first, Date.now())],
   ].filter(Boolean);
   const empty = !p.name && age === null && !p.height && !weight;
-  return `${top(esc(p.name) || 'Profile', { back: [`#/${state.from}`, state.from[0].toUpperCase() + state.from.slice(1)],
+  return `${top(esc(p.name) || 'Profile', { band: true, back: [`#/${state.from}`, state.from[0].toUpperCase() + state.from.slice(1)],
     action: empty ? '' : '<button class="btn quiet" data-act="editProfile">Edit</button>',
     below: facts.length ? `<dl class="stats profile">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '' })}
     ${empty ? '<p>Add your age, height and weight.</p><button class="btn wide" data-act="editProfile">Set up profile</button>' : ''}`;

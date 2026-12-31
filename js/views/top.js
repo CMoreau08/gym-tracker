@@ -7,5 +7,5 @@ const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="
 const avatar = () => { const [first] = state.settings.profile.name?.trim() ?? ''; return `<a class="avatar" href="#/profile" aria-label="Profile">${first ? esc(first.toUpperCase()) : PERSON}</a>`; };
 
 /** title and the extras are HTML. Pass back as [href, label], or leave it out on a main tab to get the profile button. */
-export const top = (title, { back, action = '', below = '' } = {}) => `<header class="top">${back ? `<a class="back" href="${back[0]}">‹ ${back[1]}</a>` : ''}
+export const top = (title, { back, action = '', below = '', band = false } = {}) => `<header class="top${band ? ' band' : ''}">${back ? `<a class="back" href="${back[0]}">‹ ${back[1]}</a>` : ''}
   <div class="line">${title ? `<h1>${title}</h1>` : ''}${action}${back ? '' : avatar()}</div>${below}</header>`;
