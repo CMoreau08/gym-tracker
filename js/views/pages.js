@@ -52,6 +52,7 @@ export function workoutView(id) {
     <div class="row"><button class="btn primary" data-act="repeat">Repeat</button><button class="btn" data-act="edit">Edit</button></div>
     ${w.exercises.map((e, i) => `<section class="block"><h2><a href="#/exercise/${esc(encodeURIComponent(e.exerciseId))}">${esc(exercise(e.exerciseId).name)}</a></h2>
       <ol class="sets">${e.sets.map((s, j) => `<li><span>${fmtSet(s, unit)}</span>${prs.has(`${w.id}:${i}:${j}`) ? PR : ''}</li>`).join('')}</ol></section>`).join('')}
+    <button class="btn wide" data-act="summary">View summary</button>
     <section class="block"><h2>Muscles worked</h2>${bodyMap(muscleLevels(w, exercise), { figure: state.settings.figure })}</section>
     <button class="btn wide" data-act="saveRoutine">Save as routine</button>
     <button class="btn danger wide" data-act="deleteWorkout">Delete</button></div>`;

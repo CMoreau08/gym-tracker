@@ -6,12 +6,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 
-export const serve = port => new Promise(resolve => {
+/** edit(path, body) can change what is served, to stand in for a newly published version. */
+export const serve = (port, edit) => new Promise(resolve => {
   const s = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
     try {
       const file = join(ROOT, path.endsWith('/') ? path + 'index.html' : path);
-      const body = await readFile(file);
+      let body = await readFile(file);
+      if (edit) body = edit(path, body) ?? body;
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
     } catch { res.writeHead(404).end('Not found'); }
   }).listen(port, () => resolve(s));

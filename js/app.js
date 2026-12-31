@@ -7,6 +7,7 @@ import { parseNum } from './units.js';
 import { series, volume } from './stats.js';
 import { drawChart, drawBars } from './chart.js';
 import { getRest, remaining, stopRest, chime, keepAwake } from './timer.js';
+import { startUpdates, applyUpdate } from './update.js';
 import { fmtClock, fmtVolume } from './ui.js';
 
 export const LAST_EXPORT = 'gym.lastExport';
@@ -105,7 +106,7 @@ main.addEventListener('change', async e => {
   if (e.target.name === 'rest') await saveSettings({ rest: Number(e.target.value) });
   if (e.target.id === 'file' && e.target.files[0]) { const [f] = e.target.files; e.target.value = ''; await importFile(f); }
 });
-addEventListener('hashchange', () => { document.querySelectorAll('dialog').forEach(d => d.close()); render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { document.querySelectorAll('dialog').forEach(d => d.close()); if (applyUpdate()) return; render(); scrollTo(0, 0); });
 document.addEventListener('visibilitychange', () => { tick(); keepAwake(); });
 
 try {
@@ -117,4 +118,4 @@ try {
   console.error(e);
   main.innerHTML = "<h1>Can't open your data</h1><p>This browser may be in private mode, or out of storage. Close the app and try again.</p>";
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
+startUpdates();

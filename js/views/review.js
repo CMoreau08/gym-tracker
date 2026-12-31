@@ -12,7 +12,7 @@ function comparison(w, unit) {
   return `${fmtVolume(Math.abs(diff), unit)} ${diff > 0 ? 'more' : 'less'} than last time.`;
 }
 
-/** Shown once, right after finishing. */
+/** Shown right after finishing, and from a past workout. */
 export function reviewView(id) {
   const w = state.workouts.find(x => x.id === id);
   if (!w) return '<p class="empty">That workout isn\'t here any more.</p>';

@@ -112,6 +112,12 @@ try {
     await shot('detail');
   });
 
+  await step('the summary can be reopened from history', async () => {
+    await tap('View summary');
+    await see('Workout complete');
+    await open();
+  });
+
   await step('edit a past workout', async () => {
     await tap('Edit');
     await r(1).fill('6');
