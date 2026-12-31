@@ -1,10 +1,11 @@
 // What each button does. Keys match data-act in the views.
 import { state, exercise, cardio, inUse, allExercises, save, destroy, saveActive, saveSettings, importAll } from './state.js';
 import { start, newSets, finish, toRoutine, newId, restAfter } from './workout.js';
-import { filled, isCardio, supersetOf } from './sets.js';
+import { counts, filled, isCardio, supersetOf } from './sets.js';
 import { form, setForm, noteForm, goalForm, weightForm } from './forms.js';
 import { dayOf } from './goals.js';
-import { drawCard } from './card.js';
+import { drawCard, drawRecap } from './card.js';
+import { nextFor } from './views/editor.js';
 import { trainingDay } from './period.js';
 import { MUSCLES } from './exercises.js';
 import { makeBackup, parseBackup } from './backup.js';
@@ -101,6 +102,16 @@ async function shareFile(file, share = true) {
   return true;
 }
 
+async function sharePicture(draw) {
+  let file;
+  try { file = await draw(); } catch (e) { console.warn(e); return toast("Couldn't make the picture"); }
+  const src = URL.createObjectURL(file), can = navigator.canShare?.({ files: [file] });
+  await sheet(`<img class="cardimg" src="${src}" alt="The picture to share"><div class="stack">
+    <button class="btn primary" data-send>${can ? 'Share' : 'Save picture'}</button><button class="btn" data-value="">Close</button></div>`,
+  { setup: d => d.querySelector('[data-send]').addEventListener('click', () => shareFile(file)) });
+  URL.revokeObjectURL(src);
+}
+
 function stepStats(step) {
   const s = state.stats;
   s.offset = s.kind === 'day' ? trainingDay(state.workouts, s.offset, step, Date.now()) ?? s.offset : s.offset + step;
@@ -186,6 +197,8 @@ export const actions = {
     const i = exOf(el), j = setOf(el), s = state.active.exercises[i].sets[j], need = isCardio(s) ? 'time' : 'reps';
     if (!s.done && !filled(s)) { toast(need === 'time' ? 'Enter the minutes first' : 'Enter reps first'); return el.closest('.set').querySelector(`[data-field=${need}]`).focus(); }
     s.done = !s.done;
+    if (!s.done) delete s.rir;
+    state.asking = s.done && state.settings.askRir && counts(s) ? s : null;
     if (s.done && state.settings.autoRest && restAfter(state.active.exercises, i, j)) startRest(state.settings.rest);
     saveActive();
     render();
@@ -272,15 +285,21 @@ export const actions = {
     if (a === 'edit' && await goalForm(g.exerciseId, g, x => saveGoal({ id, ...x }))) render();
     if (a === 'delete') { await saveSettings({ liftGoals: state.settings.liftGoals.filter(x => x.id !== id) }); render(); }
   },
-  async share(el) {
-    const w = state.workouts.find(x => x.id === el.dataset.workout);
-    let file;
-    try { file = await drawCard(w); } catch (e) { console.warn(e); return toast("Couldn't make the picture"); }
-    const src = URL.createObjectURL(file), can = navigator.canShare?.({ files: [file] });
-    await sheet(`<img class="cardimg" src="${src}" alt="A picture of this workout"><div class="stack">
-      <button class="btn primary" data-send>${can ? 'Share' : 'Save picture'}</button><button class="btn" data-value="">Close</button></div>`,
-    { setup: d => d.querySelector('[data-send]').addEventListener('click', () => shareFile(file)) });
-    URL.revokeObjectURL(src);
+  share: el => sharePicture(() => drawCard(state.workouts.find(x => x.id === el.dataset.workout))),
+  shareRecap: el => sharePicture(() => drawRecap(Number(el.dataset.year))),
+  rate(el) {
+    const s = state.active.exercises[exOf(el)].sets[setOf(el)];
+    s.rir = Number(el.dataset.rir);
+    state.asking = null;
+    saveActive();
+    render();
+  },
+  /** Put the suggested weight on every normal set still to do. */
+  useSuggestion(el) {
+    const ex = state.active.exercises[exOf(el)], s = nextFor(ex.exerciseId);
+    for (const x of ex.sets) if (!x.done && !x.type) Object.assign(x, { weight: s.weight, unit: state.settings.unit, reps: s.reps });
+    saveActive();
+    render();
   },
   prevMonth() { state.calendar--; render(); }, nextMonth() { state.calendar++; render(); },
   showDay(el) {

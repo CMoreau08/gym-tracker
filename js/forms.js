@@ -27,13 +27,15 @@ export async function setForm(sets, j) {
   await sheet(`<h2>${title}</h2><form>
     ${isCardio(s) ? '' : `<fieldset><legend hidden>Kind of set</legend><div class="segment">${TYPES.map(([v, name]) =>
       `<label><input type="radio" name="type" value="${v}" ${v === (s.type ?? '') ? 'checked' : ''}><span>${name}</span></label>`).join('')}</div></fieldset>
-      <p>Warm-ups don't count toward volume or records.</p>`}
+      <p>Warm-ups don't count toward volume or records.</p>
+      <label>Reps in reserve (how many more you could have done)<select name="rir"><option value="">Not rated</option>${['0', '1', '2', '3', '4+'].map((l, v) => `<option value="${v}" ${s.rir === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
     <label>Note<input name="note" maxlength="120" autocomplete="off" placeholder="How it felt, form, equipment" value="${esc(s.note)}"></label>
     ${buttons.replace('<button type="button"', '<button type="button" class="btn danger" data-value="delete">Delete set</button><button type="button"')}</form>`, {
     setup: (d, close) => d.querySelector('form').addEventListener('submit', e => {
       e.preventDefault();
       const f = new FormData(e.target), note = f.get('note').trim();
       if (f.get('type')) s.type = f.get('type'); else delete s.type;
+      if (f.get('rir')) s.rir = Number(f.get('rir')); else delete s.rir;
       if (note) s.note = note; else delete s.note;
       result = true;
       close('saved');

@@ -46,7 +46,9 @@ function calendar() {
     <p>${trained ? `Trained on ${trained} day${trained > 1 ? 's' : ''}. Tap one to see its stats.` : 'No workouts this month.'}</p></section>`;
 }
 
-export const profileView = () => `${details()}${weeklyGoal()}${calendar()}${goalsSection()}${weightSection()}${badgesSection()}${statsView()}`;
+const recapLink = () => (state.workouts.length ? `<a class="poster link" href="#/recap/${new Date().getFullYear()}"><strong>${new Date().getFullYear()} recap</strong><span>See your year so far</span></a>` : '');
+
+export const profileView = () => `${details()}${weeklyGoal()}${calendar()}${goalsSection()}${weightSection()}${badgesSection()}${recapLink()}${statsView()}`;
 
 export function profileForm() {
   const p = state.settings.profile, lb = state.settings.unit === 'lb', weight = latestWeight(), inches = p.height ? Math.round(p.height / IN) : null;

@@ -1,9 +1,10 @@
-// Draws a finished workout as a picture to share. No personal details go on it, only the workout.
+// Draws a workout or a year as a picture to share. No personal details go on it, only the training.
 import { state, exercise } from './state.js';
 import { fmtLength, fmtSet, fmtVolume, fmtDist } from './ui.js';
 import { volume, prKeys } from './stats.js';
 import { counts } from './sets.js';
-import { cardioTotals } from './period.js';
+import { cardioTotals, compareTo } from './period.js';
+import { recapFor, recapFacts } from './views/recap.js';
 import { muscleLevels } from './muscles.js';
 import { muscleShapes } from './body.js';
 
@@ -38,10 +39,11 @@ function lines(w, unit) {
   return rows.sort((a, b) => b.pr - a.pr).slice(0, 4);
 }
 
-export async function drawCard(w) {
-  const { unit } = state.settings, dark = document.documentElement.dataset.theme === 'dark';
+/** Title, line under it, body figures, up to three big facts, then rows of [name, value, highlighted]. */
+async function paint({ title, subtitle, levels, facts, rows, file }) {
+  const dark = document.documentElement.dataset.theme === 'dark';
   const css = getComputedStyle(document.documentElement), color = v => css.getPropertyValue(v).trim();
-  const levels = muscleLevels(w, exercise), [front, back] = await Promise.all(['front', 'back'].map(v => figure(v, levels, dark, color)));
+  const [front, back] = await Promise.all(['front', 'back'].map(v => figure(v, levels, dark, color)));
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = c.getContext('2d');
   const text = (str, px, py, { size = 34, weight = 400, fill = '--text', align = 'left', max = W - 2 * PAD } = {}) => {
     x.font = `${weight} ${size}px system-ui, sans-serif`; x.fillStyle = color(fill); x.textAlign = align;
@@ -50,22 +52,35 @@ export async function drawCard(w) {
     x.fillText(s, px, py);
   };
   x.fillStyle = color('--bg'); x.fillRect(0, 0, W, H);
-  text(w.name, PAD, 140, { size: 72, weight: 700 });
-  text(new Date(w.startedAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), PAD, 196, { fill: '--dim' });
+  text(title, PAD, 140, { size: 72, weight: 700 });
+  text(subtitle, PAD, 196, { fill: '--dim' });
   const h = 620, fw = h * 1024 / 1965;
   x.drawImage(front, W / 2 - fw - 20, 236, fw, h); x.drawImage(back, W / 2 + 20, 236, fw, h);
-  const v = volume(w, unit), run = cardioTotals([w], unit), sets = w.exercises.flatMap(e => e.sets).filter(counts).length;
-  const facts = [v && ['Volume', fmtVolume(v, unit)], ['Time', fmtLength(w.endedAt - w.startedAt)], run.distance && ['Distance', fmtDist(run.distance, unit)], sets && ['Sets', sets]].filter(Boolean).slice(0, 3);
   facts.forEach(([label, value], i) => {
     const px = PAD + i * ((W - 2 * PAD) / 3);
     text(label, px, 930, { size: 30, fill: '--dim' });
     text(value, px, 984, { size: 48, weight: 700, max: (W - 2 * PAD) / 3 - 20 });
   });
-  lines(w, unit).forEach((l, i) => {
+  rows.forEach(([name, value, star], i) => {
     const py = 1080 + i * 62;
-    text(l.name, PAD, py, { max: 520 });
-    text(`${l.pr ? '★ ' : ''}${l.set}`, W - PAD, py, { weight: 700, align: 'right', fill: l.pr ? '--link' : '--text', max: 380 });
+    text(name, PAD, py, { max: 520 });
+    text(`${star ? '★ ' : ''}${value}`, W - PAD, py, { weight: 700, align: 'right', fill: star ? '--link' : '--text', max: 380 });
   });
   const blob = await new Promise(res => c.toBlob(res, 'image/png'));
-  return new File([blob], `workout-${new Date(w.startedAt).toLocaleDateString('sv')}.png`, { type: 'image/png' });
+  return new File([blob], file, { type: 'image/png' });
+}
+
+export function drawCard(w) {
+  const { unit } = state.settings;
+  const v = volume(w, unit), run = cardioTotals([w], unit), sets = w.exercises.flatMap(e => e.sets).filter(counts).length;
+  const facts = [v && ['Volume', fmtVolume(v, unit)], ['Time', fmtLength(w.endedAt - w.startedAt)], run.distance && ['Distance', fmtDist(run.distance, unit)], sets && ['Sets', sets]].filter(Boolean).slice(0, 3);
+  return paint({ title: w.name, subtitle: new Date(w.startedAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+    levels: muscleLevels(w, exercise), facts, rows: lines(w, unit).map(l => [l.name, l.set, l.pr]), file: `workout-${new Date(w.startedAt).toLocaleDateString('sv')}.png` });
+}
+
+export function drawRecap(year) {
+  const { unit } = state.settings, r = recapFor(year);
+  return paint({ title: `My ${year} in the gym`, subtitle: r.volume ? compareTo(r.kg).replace("That's about", 'I lifted about') : '', levels: r.levels,
+    facts: [['Workouts', r.workouts.toLocaleString()], r.volume && ['Volume', fmtVolume(r.volume, unit)], ['Time', `${Math.max(1, Math.round(r.time / 3600000)).toLocaleString()} h`]].filter(Boolean),
+    rows: recapFacts(r).slice(0, 4).map(([label, value]) => [label, value, false]), file: `recap-${year}.png` });
 }

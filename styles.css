@@ -82,6 +82,12 @@ main:has(.topbar) { padding-top: 0; }
 .note { color: var(--dim); font-style: italic; margin: 4px 0; } .set .note { grid-column: 1 / -1; margin: 0; text-align: left; font-size: .9375rem; } small.note { display: block; }
 .sets li small { color: var(--dim); } .tag { color: var(--link); font-weight: 600; } .super { border-left: 3px solid var(--series); padding-left: 12px; margin-left: -15px; } .super.joined { border-bottom: 0; }
 .block > .row .btn { padding-inline: 4px; }
+.advice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; } .advice p { margin: 0; } .advice b, .nexttime b { color: var(--text); } .advice.up b { color: var(--link); } .advice .btn { flex: none; min-height: 44px; }
+.set .last small { display: block; color: var(--link); font-weight: 600; }
+.rir { grid-column: 1 / -1; display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 6px; align-items: center; } .rir span { color: var(--dim); font-size: .9375rem; } .rir button { min-height: 44px; border-radius: 10px; background: var(--field); font-weight: 600; }
+.poster { display: grid; gap: 4px; background: var(--link); color: var(--bg); border-radius: 20px; padding: 28px 20px; margin: 8px 0 16px; } .poster p { margin: 0; color: inherit; } .poster strong { font-size: 2.5rem; line-height: 1.1; letter-spacing: -.02em; }
+.poster.link { margin: 20px 0; padding: 20px; } .poster.link strong { font-size: 1.5rem; }
+a.icon, span.icon { display: grid; place-items: center; }
 .liftgoal { margin-top: 12px; } .liftgoal header { display: flex; justify-content: space-between; align-items: center; } .liftgoal header .icon { margin: -6px -8px -6px 0; }
 .liftgoal b { color: var(--text); margin-right: 6px; } .track { height: 10px; border-radius: 5px; background: var(--field); overflow: hidden; margin: 4px 0 6px; } .track i { display: block; height: 100%; width: var(--w); background: var(--series); }
 summary { min-height: 44px; display: flex; align-items: center; color: var(--link); cursor: pointer; } details .sets li { align-items: center; padding: 0; } details .icon { margin-right: -12px; }

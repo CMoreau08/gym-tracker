@@ -3,16 +3,18 @@ import { state, exercise } from '../state.js';
 import { esc, fmtDate, fmtSet } from '../ui.js';
 import { convert } from '../units.js';
 import { goalStatus, dueText, dayTime } from '../goals.js';
+import { pace } from '../suggest.js';
 import { badges } from '../badges.js';
 import { drawChart } from '../chart.js';
 
 export function goalCard(g) {
   const { unit } = state.settings, s = goalStatus(g, state.workouts), target = fmtSet(g, unit);
+  const p = pace(g, s.best, unit, Date.now());
   const status = s.reached ? `Reached ${fmtDate(s.reached.startedAt)}` : [s.best ? `Best so far ${fmtSet(s.best, unit)}` : 'Not lifted yet', dueText(g.date, Date.now())].filter(Boolean).join(', ');
   return `<div class="liftgoal" data-id="${esc(g.id)}"><header><h3><a href="#/exercise/${esc(encodeURIComponent(g.exerciseId))}">${esc(exercise(g.exerciseId).name)}</a></h3>
       <button class="icon" data-act="goalMenu" aria-label="Options for this goal">⋯</button></header>
     <div class="track" role="img" aria-label="${s.percent}% of the way"><i style="--w:${s.percent}%"></i></div>
-    <p><b>${target}</b> ${s.reached ? '★ ' : ''}${status}</p></div>`;
+    <p><b>${target}</b> ${s.reached ? '★ ' : ''}${status}</p>${p ? `<p>Needs about ${p.perWeek} ${unit} more a week.${p.fast ? " That's fast, so a later date may suit you better." : ''}</p>` : ''}</div>`;
 }
 
 export function goalsSection() {

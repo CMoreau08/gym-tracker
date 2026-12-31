@@ -6,6 +6,8 @@ import { convertDist, distUnitFor, e1rm } from '../units.js';
 import { counts, isCardio, labels, supersetOf } from '../sets.js';
 import { cardioTotals } from '../period.js';
 import { goalCard } from './progress.js';
+import { RIR, nextFor } from './editor.js';
+import { STYLES } from '../suggest.js';
 import { muscleLevels } from '../muscles.js';
 import { bodyMap } from '../body.js';
 
@@ -13,7 +15,7 @@ const newest = list => [...list].sort((a, b) => b.startedAt - a.startedAt);
 const better = (b, a) => (isCardio(a) ? (b.distance ?? 0) - (a.distance ?? 0) || (b.time ?? 0) - (a.time ?? 0) : e1rm(b) - e1rm(a) || (!e1rm(a) && (b.reps ?? 0) - (a.reps ?? 0))) > 0;
 const best = sets => { const main = sets.filter(counts); return (main.length ? main : sets).reduce((a, b) => (better(b, a) ? b : a)); };
 /** The sets of one exercise as list items, saying which were warm-ups or drop sets, with any notes. */
-const setLines = (e, unit, isPr) => { const names = labels(e.sets); return e.sets.map((s, j) => `<li><span>${fmtSet(s, unit)}${{ W: ' <small>Warm-up</small>', D: ' <small>Drop set</small>' }[names[j]] ?? ''}${
+const setLines = (e, unit, isPr) => { const names = labels(e.sets); return e.sets.map((s, j) => `<li><span>${fmtSet(s, unit)}${{ W: ' <small>Warm-up</small>', D: ' <small>Drop set</small>' }[names[j]] ?? ''}${s.rir === undefined ? '' : ` <small>RIR ${RIR[s.rir][1]}</small>`}${
   s.note ? `<small class="note">${esc(s.note)}</small>` : ''}</span>${isPr(j) ? PR : ''}</li>`).join(''); };
 const PR = '<span class="pr" title="Personal record">★ PR</span>';
 const back = (href, label) => `<a class="back" href="${href}">‹ ${label}</a>`;
@@ -111,12 +113,14 @@ export function exerciseView(id) {
   const r = records(state.workouts, id), s = series(state.workouts, id, unit), prs = prKeys(state.workouts);
   const sessions = newest(state.workouts.filter(w => w.exercises.some(e => e.exerciseId === id)));
   const oneRm = s.points.length ? Math.max(...s.points.map(p => p.value)) : 0;
+  const next = state.settings.suggest && nextFor(id);
   const run = cardio(id), t = exerciseTotals(state.workouts, id, unit);
   const stat = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   return `${back('#/exercises', 'Exercises')}<div data-id="${esc(id)}"><div class="section"><h1>${esc(ex.name)}</h1>${starButton({ id, name: ex.name })}</div><p>${ex.muscle}</p>
     ${state.settings.notes[id] ? `<p class="note">${esc(state.settings.notes[id])}</p>` : ''}
     <div class="row"><button class="btn" data-act="editNote">${state.settings.notes[id] ? 'Edit note' : 'Add note'}</button>${cardio(id) ? '' : '<button class="btn" data-act="setGoal">Set a goal</button>'}</div>
     ${state.settings.liftGoals.filter(g => g.exerciseId === id).map(goalCard).join('')}
+    ${next ? `<section class="nexttime"><h2>Next time</h2><p><b>${next.title}</b> ${next.why}</p></section>` : ''}
     ${sessions.length ? `<dl class="stats">
       ${r.weight ? stat('Heaviest', fmtSet(r.weight, unit)) + stat('Est. 1-rep max', `${oneRm} ${unit}`) : ''}
       ${r.reps ? stat('Most reps', fmtSet(r.reps, unit)) : ''}
@@ -134,7 +138,7 @@ export function exerciseView(id) {
 const ACCENTS = [['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['orange', 'Orange'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple']];
 
 export function settingsView(lastExport) {
-  const { unit, rest, figure, theme, accent, sound, autoRest, sets, weekStart } = state.settings, n = state.workouts.length;
+  const { unit, rest, figure, theme, accent, sound, autoRest, sets, weekStart, style, suggest, askRir } = state.settings, n = state.workouts.length;
   const radio = (name, value, current) => `<input type="radio" name="${name}" value="${value}" ${value === current ? 'checked' : ''}>`;
   const choice = (title, name, options, current) => `<fieldset class="option"><legend>${title}</legend><div class="segment">${options.map(([value, label]) =>
     `<label>${radio(name, value, current)}<span>${label}</span></label>`).join('')}</div></fieldset>`;
@@ -147,6 +151,11 @@ export function settingsView(lastExport) {
       <fieldset class="option"><legend>Accent color</legend><div class="accents">${ACCENTS.map(([value, label]) =>
         `<label>${radio('accent', value, accent)}<i data-accent="${value}"></i><span>${label}</span></label>`).join('')}</div></fieldset>
       ${choice('Body diagram', 'figure', [['male', 'Male'], ['female', 'Female']], figure)}</section>
+    <section class="block"><h2>Coaching</h2>
+      ${choice('Training style', 'style', [['strength', 'Heavy'], ['muscle', 'Middle'], ['endurance', 'Light']], style)}
+      <p>${['Heavy', 'Middle', 'Light'].map((l, i) => `${l} is ${Object.values(STYLES)[i].join(' to ')} reps`).join(', ')}. A lift goal overrides this for its exercise.</p>
+      ${choice('Suggest weights', 'suggest', [['on', 'On'], ['off', 'Off']], suggest ? 'on' : 'off')}
+      ${choice('Ask reps in reserve (RIR) after each set', 'askRir', [['on', 'On'], ['off', 'Off']], askRir ? 'on' : 'off')}</section>
     <section class="block"><h2>Rest timer</h2>
       ${select('Length', 'rest', times, rest)}
       ${choice('Start after each set', 'autoRest', [['on', 'On'], ['off', 'Off']], autoRest ? 'on' : 'off')}

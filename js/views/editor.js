@@ -3,8 +3,27 @@ import { esc, fmtClock } from '../ui.js';
 import { convert, convertDist, distUnitFor } from '../units.js';
 import { isCardio, labels, supersetOf } from '../sets.js';
 import { lastSets } from '../stats.js';
+import { suggest } from '../suggest.js';
 
 const val = v => (v == null ? '' : v);
+/** What to do next time for an exercise, or null. */
+export function nextFor(id) {
+  const { style, liftGoals, unit } = state.settings;
+  return cardio(id) ? null : suggest(exercise(id), state.workouts, { style, liftGoals, unit, now: Date.now() });
+}
+
+/** Shown until its weight is on the sets still to do, or there are none left. */
+function advice(ex) {
+  const s = state.settings.suggest && nextFor(ex.exerciseId), left = ex.sets.filter(x => !x.done && !x.type);
+  if (!s || !left.length) return '';
+  const { unit } = state.settings, set = s.weight !== null && s.kind !== 'stay';
+  if (set && left.every(x => x.weight !== null && Math.abs(convert(x.weight, x.unit, unit) - s.weight) < 0.1)) return '';
+  return `<div class="advice ${s.kind}"><p><b>${{ up: '↑ ', down: '↓ ', stay: '' }[s.kind]}${s.title}</b>${s.why ? ` ${s.why}` : ''}</p>${set ? '<button class="btn" data-act="useSuggestion">Use</button>' : ''}</div>`;
+}
+
+export const RIR = [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4+']];
+const askRir = '<div class="rir" role="group" aria-label="How many more reps could you have done?"><span>Reps left?</span>' + RIR.map(([v, l]) => `<button data-act="rate" data-rir="${v}">${l}</button>`).join('') + '</div>';
+
 const minutes = sec => (sec == null ? '' : sec % 60 ? fmtClock(sec) : sec / 60);
 
 function setRow(s, i, label, prev, unit, editing) {
@@ -14,12 +33,13 @@ function setRow(s, i, label, prev, unit, editing) {
     : `${prev.weight ? convert(prev.weight, prev.unit, unit) : 'BW'} × ${prev.reps ?? 0}`;
   const kind = { W: 'Warm-up', D: 'Drop set' }[label] ?? `Set ${label}`;
   return `<div class="set ${s.done && !editing ? 'done' : ''} ${s.type ?? ''}" data-set="${i}">
-    <button class="n" data-act="setMenu" aria-label="${kind} options">${label}</button><span class="last">${hint}</span>
+    <button class="n" data-act="setMenu" aria-label="${kind} options">${label}</button><span class="last">${hint}${s.rir === undefined ? '' : `<small>RIR ${RIR[s.rir][1]}</small>`}</span>
     ${run ? input('distance', 'decimal', 'Distance', val(convertDist(s.distance, s.distUnit, distUnitFor(unit)))) + input('time', 'text', 'Minutes', minutes(s.time))
       : input('weight', 'decimal', 'Weight', val(convert(s.weight, s.unit, unit))) + input('reps', 'numeric', 'Reps', val(s.reps))}
     ${editing
       ? `<button class="check" data-act="deleteSet" aria-label="Delete ${kind.toLowerCase()}">×</button>`
       : `<button class="check" data-act="toggleSet" aria-pressed="${s.done}" aria-label="${kind} done">✓</button>`}
+    ${s === state.asking && s.done && !editing ? askRir : ''}
     ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}</div>`;
 }
 
@@ -37,6 +57,7 @@ function card(ex, i, mode, history, list) {
   const last = lastSets(history, ex.exerciseId), warm = s => s.type === 'warmup', seen = [0, 0], names = labels(ex.sets);
   const rows = ex.sets.map((s, j) => setRow(s, j, names[j], last.filter(p => warm(p) === warm(s))[seen[Number(warm(s))]++], unit, mode === 'edit'));
   return `<section class="${cls}" data-ex="${i}">${head}
+    ${mode === 'active' ? advice(ex) : ''}
     <div class="set labels"><span>Set</span><span>Last time</span><span>${run ? distUnitFor(unit) : unit}</span><span>${run ? 'Minutes' : 'Reps'}</span><span></span></div>
     ${rows.join('')}
     <div class="row"><button class="btn quiet" data-act="addSet">${run ? 'Add another' : 'Add set'}</button>

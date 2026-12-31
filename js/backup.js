@@ -14,7 +14,7 @@ const maybe = (x, ok) => x === undefined || ok(x);
 const isDay = x => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x);
 const isSet = s => (s.weight === null || num(s.weight)) && (s.reps === null || num(s.reps)) && unit(s.unit) && typeof s.done === 'boolean'
   && [undefined, 'warmup', 'drop'].includes(s.type) && maybe(s.note, x => typeof x === 'string')
-  && maybe(s.time, x => x === null || num(x)) && maybe(s.distance, x => x === null || num(x)) && maybe(s.distUnit, x => x === 'mi' || x === 'km');
+  && maybe(s.rir, x => Number.isInteger(x) && x >= 0 && x <= 4) && maybe(s.time, x => x === null || num(x)) && maybe(s.distance, x => x === null || num(x)) && maybe(s.distUnit, x => x === 'mi' || x === 'km');
 const isWorkout = w => str(w.id) && typeof w.name === 'string' && num(w.startedAt) && num(w.endedAt)
   && all(w.exercises, e => str(e.exerciseId) && maybe(e.superset, str) && all(e.sets, isSet));
 const isRoutine = r => str(r.id) && typeof r.name === 'string'
@@ -29,6 +29,7 @@ const OPTIONAL = {
   notes: x => x !== null && typeof x === 'object' && !Array.isArray(x) && Object.values(x).every(v => typeof v === 'string'),
   weights: x => all(x, w => isDay(w.day) && num(w.weight) && unit(w.unit)),
   liftGoals: x => all(x, g => str(g.id) && str(g.exerciseId) && num(g.weight) && g.weight > 0 && unit(g.unit) && Number.isInteger(g.reps) && g.reps > 0 && (g.date === '' || isDay(g.date))),
+  style: oneOf('strength', 'muscle', 'endurance'), suggest: oneOf(true, false), askRir: oneOf(true, false),
   starred: x => all(x, str), profile: x => isProfile(x),
 };
 

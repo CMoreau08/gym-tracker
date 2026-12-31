@@ -4,6 +4,7 @@ import { editorView } from './views/editor.js';
 import { homeView, historyView, workoutView, exercisesView, exerciseTab, exerciseView, settingsView } from './views/pages.js';
 import { profileView } from './views/profile.js';
 import { badgesView, drawWeight } from './views/progress.js';
+import { recapView } from './views/recap.js';
 import { filled, parseTime } from './sets.js';
 import { drawStats } from './views/stats.js';
 import { reviewView } from './views/review.js';
@@ -28,9 +29,9 @@ export function render() {
   setLook(state.settings);
   setWeekStart(state.settings.weekStart);
   if (m && !state[m]) return location.replace('#/workout');
-  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: profileView, badges: badgesView, exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
+  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: profileView, badges: badgesView, recap: () => recapView(id), exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
-  const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises', stats: 'profile', badges: 'profile' }[view] ?? view;
+  const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises', stats: 'profile', badges: 'profile', recap: 'profile' }[view] ?? view;
   document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.hash === `#/${tab}` ? 'page' : 'false'));
   if (view === 'exercises') wireSearch(main, x => go(`#/exercise/${encodeURIComponent(x)}`), exerciseTab);
   const chart = document.getElementById('chart');
@@ -113,7 +114,7 @@ main.addEventListener('input', e => {
 });
 main.addEventListener('focusin', e => { if (e.target.matches('.set input')) e.target.select(); });
 // Every setting a control can change, and how to read its value.
-const SETTINGS = { unit: String, figure: String, theme: String, accent: String, sound: String, autoRest: v => v === 'on', rest: Number, sets: Number, weekStart: Number, goal: v => Number(v) || null };
+const SETTINGS = { unit: String, figure: String, theme: String, accent: String, sound: String, autoRest: v => v === 'on', suggest: v => v === 'on', askRir: v => v === 'on', style: String, rest: Number, sets: Number, weekStart: Number, goal: v => Number(v) || null };
 main.addEventListener('change', async e => {
   const { name, value } = e.target;
   if (name === 'sound') play(value); // hear it as you choose it

@@ -2,7 +2,8 @@
 const STORES = ['workouts', 'routines', 'exercises', 'settings'];
 export const DEFAULTS = { unit: 'lb', rest: 90, figure: 'male', starred: [], profile: {},
   theme: 'auto', accent: 'blue', sound: 'beep', autoRest: true, sets: 3, weekStart: 1, goal: null,
-  notes: {}, weights: [], liftGoals: [] };
+  notes: {}, weights: [], liftGoals: [],
+  style: 'muscle', suggest: true, askRir: true };
 let dbPromise;
 
 const open = () => dbPromise ??= new Promise((resolve, reject) => {
