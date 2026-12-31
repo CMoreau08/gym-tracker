@@ -24,7 +24,13 @@ async function fresh(opts = {}) {
   await page.goto(URL_);
 }
 const tap = name => page.getByRole('button', { name, exact: true }).first().click();
-const tab = name => page.getByRole('navigation').getByRole('link', { name }).click();
+const tab = async name => {
+  const link = n => page.getByRole('navigation').getByRole('link', { name: n }).click();
+  if (name !== 'Profile') return link(name);
+  await link('Workout'); // the profile opens from the corner of any main tab
+  await page.getByRole('link', { name: 'Profile', exact: true }).click();
+  await page.locator('.goal').waitFor();
+};
 // Scroll it clear of the bottom bar and tap its label, as a person would.
 const choose = async radio => { await radio.evaluate(el => el.closest('label').scrollIntoView({ block: 'center' })); await radio.locator('xpath=..').click(); };
 const see = text => page.getByText(text).first().waitFor();
@@ -522,6 +528,19 @@ try {
     await open();
     await tap('Delete'); await d.getByRole('button', { name: 'Delete' }).click();
     await cards(3);
+  });
+
+  await step('the profile opens from the corner of every tab and goes back there', async () => {
+    for (const t of ['Workout', 'History', 'Exercises', 'Settings']) {
+      await tab(t);
+      await page.getByRole('link', { name: 'Profile', exact: true }).click();
+      await page.locator('.goal').waitFor();
+      await page.getByRole('link', { name: `‹ ${t}` }).click();
+      await page.locator('main h1', { hasText: t }).waitFor();
+      await overflow(`${t} band`);
+    }
+    const [bar, band] = await page.evaluate(() => [document.querySelector('meta[name=theme-color]').content, getComputedStyle(document.querySelector('.top')).backgroundColor]);
+    assert.equal(band, `rgb(${[1, 3, 5].map(i => parseInt(bar.slice(i, i + 2), 16)).join(', ')})`, 'status bar matches');
   });
 
   await step('lift goals, body weight and badges', async () => {

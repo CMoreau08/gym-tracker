@@ -29,6 +29,7 @@ export function render() {
   setLook(state.settings);
   setWeekStart(state.settings.weekStart);
   if (m && !state[m]) return location.replace('#/workout');
+  if (['workout', 'history', 'exercises', 'settings'].includes(view)) state.from = view;
   const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: profileView, badges: badgesView, recap: () => recapView(id), exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
   const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises', stats: 'profile', badges: 'profile', recap: 'profile' }[view] ?? view;

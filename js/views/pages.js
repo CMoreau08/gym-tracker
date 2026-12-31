@@ -5,6 +5,7 @@ import { records, prKeys, series, volume, mostUsed, exerciseTotals } from '../st
 import { convertDist, distUnitFor, e1rm } from '../units.js';
 import { counts, isCardio, labels, supersetOf } from '../sets.js';
 import { cardioTotals } from '../period.js';
+import { top } from './top.js';
 import { goalCard } from './progress.js';
 import { RIR, nextFor } from './editor.js';
 import { STYLES } from '../suggest.js';
@@ -18,7 +19,6 @@ const best = sets => { const main = sets.filter(counts); return (main.length ? m
 const setLines = (e, unit, isPr) => { const names = labels(e.sets); return e.sets.map((s, j) => `<li><span>${fmtSet(s, unit)}${{ W: ' <small>Warm-up</small>', D: ' <small>Drop set</small>' }[names[j]] ?? ''}${s.rir === undefined ? '' : ` <small>RIR ${RIR[s.rir][1]}</small>`}${
   s.note ? `<small class="note">${esc(s.note)}</small>` : ''}</span>${isPr(j) ? PR : ''}</li>`).join(''); };
 const PR = '<span class="pr" title="Personal record">★ PR</span>';
-const back = (href, label) => `<a class="back" href="${href}">‹ ${label}</a>`;
 
 const meta = (w, unit) => {
   const v = volume(w, unit);
@@ -26,7 +26,7 @@ const meta = (w, unit) => {
 };
 
 export function homeView() {
-  return `<h1>Workout</h1>
+  return `${top('Workout')}
     ${state.active ? '<button class="btn primary wide" data-act="resume">Resume workout</button>' : '<button class="btn primary wide" data-act="startEmpty">Start empty workout</button>'}
     <div class="section"><h2>Routines</h2><button class="btn quiet" data-act="newRoutine">New routine</button></div>
     ${state.routines.map(r => `<div class="routine block" data-id="${esc(r.id)}">
@@ -40,7 +40,7 @@ export function historyView() {
   const prs = prKeys(state.workouts), { unit } = state.settings;
   let month = '';
   const chart = state.workouts.some(w => volume(w, unit)) ? '<section class="block"><h2>Volume per workout</h2><div id="bars"></div></section>' : '';
-  return `<h1>History</h1>${chart}${newest(state.workouts).map(w => {
+  return `${top('History')}${chart}${newest(state.workouts).map(w => {
     const m = new Date(w.startedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     const heading = m === month ? '' : `<h2 class="month">${m}</h2>`;
     month = m;
@@ -54,10 +54,9 @@ export function historyView() {
 
 export function workoutView(id) {
   const w = state.workouts.find(x => x.id === id);
-  if (!w) return `${back('#/history', 'History')}<p class="empty">That workout isn't here any more.</p>`;
+  if (!w) return `${top('Workout', { back: ['#/history', 'History'] })}<p class="empty">That workout isn't here any more.</p>`;
   const prs = prKeys(state.workouts), { unit } = state.settings;
-  return `${back('#/history', 'History')}<div data-id="${esc(w.id)}"><h1>${esc(w.name)}</h1>
-    <p>${meta(w, unit)}</p>
+  return `<div data-id="${esc(w.id)}">${top(esc(w.name), { back: ['#/history', 'History'], below: `<p>${meta(w, unit)}</p>` })}
     <div class="row"><button class="btn primary" data-act="repeat">Repeat</button><button class="btn" data-act="edit">Edit</button></div>
     ${w.exercises.map((e, i) => `<section class="block">${supersetOf(w.exercises, i) ? `<small class="tag">Superset ${supersetOf(w.exercises, i).letter}</small>` : ''}<h2><a href="#/exercise/${esc(encodeURIComponent(e.exerciseId))}">${esc(exercise(e.exerciseId).name)}</a></h2>
       <ol class="sets">${setLines(e, unit, j => prs.has(`${w.id}:${i}:${j}`))}</ol></section>`).join('')}
@@ -96,7 +95,7 @@ export const searchBar = () => `<div class="row search">
   <input type="search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off">
   <select aria-label="Muscle"><option value="">All</option>${MUSCLES.map(m => `<option>${m}</option>`).join('')}</select></div>`;
 
-export const exercisesView = () => `<div class="section"><h1>Exercises</h1><button class="btn quiet" data-act="newExercise">New exercise</button></div>
+export const exercisesView = () => `${top('Exercises', { action: '<button class="btn quiet" data-act="newExercise">New exercise</button>' })}
   ${searchBar()}<div class="results">${exerciseTab('', '')}</div>`;
 
 function cardioStats(sessions, id, unit, stat) {
@@ -116,7 +115,7 @@ export function exerciseView(id) {
   const next = state.settings.suggest && nextFor(id);
   const run = cardio(id), t = exerciseTotals(state.workouts, id, unit);
   const stat = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
-  return `${back('#/exercises', 'Exercises')}<div data-id="${esc(id)}"><div class="section"><h1>${esc(ex.name)}</h1>${starButton({ id, name: ex.name })}</div><p>${ex.muscle}</p>
+  return `<div data-id="${esc(id)}">${top(esc(ex.name), { back: ['#/exercises', 'Exercises'], action: starButton({ id, name: ex.name }), below: `<p>${ex.muscle}</p>` })}
     ${state.settings.notes[id] ? `<p class="note">${esc(state.settings.notes[id])}</p>` : ''}
     <div class="row"><button class="btn" data-act="editNote">${state.settings.notes[id] ? 'Edit note' : 'Add note'}</button>${cardio(id) ? '' : '<button class="btn" data-act="setGoal">Set a goal</button>'}</div>
     ${state.settings.liftGoals.filter(g => g.exerciseId === id).map(goalCard).join('')}
@@ -145,7 +144,7 @@ export function settingsView(lastExport) {
   const select = (title, name, options, current) => `<label class="option section">${title}<select name="${name}">${options.map(([value, label]) =>
     `<option value="${value}" ${value === current ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
   const times = [...new Set([30, 45, 60, 90, 120, 150, 180, 240, 300, rest])].sort((a, b) => a - b).map(s => [s, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`]);
-  return `<h1>Settings</h1>
+  return `${top('Settings')}
     <section class="block"><h2>Look</h2>
       ${choice('Appearance', 'theme', [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], theme)}
       <fieldset class="option"><legend>Accent color</legend><div class="accents">${ACCENTS.map(([value, label]) =>

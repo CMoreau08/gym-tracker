@@ -10,6 +10,7 @@ export const state = {
   workouts: [], routines: [], exercises: [], settings: { ...db.DEFAULTS },
   active: null,  // the workout in progress
   asking: null,  // the set just finished, while asking how many reps were left
+  from: 'workout', // the tab the profile was opened from
   edit: null,    // a copy of a past workout being edited
   stats: { kind: 'week', offset: 0, metric: 'volume' }, // what the stats tab is showing
   calendar: 0, // months back from this one

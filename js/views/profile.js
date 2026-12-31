@@ -1,8 +1,9 @@
-// The profile tab: your details, a calendar of days trained, then the stats.
+// The profile, opened from the top corner of any tab: your details, a calendar of days trained, then the stats.
 import { state } from '../state.js';
 import { esc, fmtHeight } from '../ui.js';
 import { convert } from '../units.js';
 import { ageOn, monthGrid, range, inRange, timeSince } from '../period.js';
+import { top } from './top.js';
 import { statsView } from './stats.js';
 import { goalsSection, weightSection, badgesSection } from './progress.js';
 
@@ -20,8 +21,9 @@ function details() {
     Number.isFinite(first) && ['Member for', timeSince(first, Date.now())],
   ].filter(Boolean);
   const empty = !p.name && age === null && !p.height && !weight;
-  return `<div class="section"><h1>${esc(p.name) || 'Profile'}</h1>${empty ? '' : '<button class="btn quiet" data-act="editProfile">Edit</button>'}</div>
-    ${facts.length ? `<dl class="stats profile">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
+  return `${top(esc(p.name) || 'Profile', { back: [`#/${state.from}`, state.from[0].toUpperCase() + state.from.slice(1)],
+    action: empty ? '' : '<button class="btn quiet" data-act="editProfile">Edit</button>',
+    below: facts.length ? `<dl class="stats profile">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '' })}
     ${empty ? '<p>Add your age, height and weight.</p><button class="btn wide" data-act="editProfile">Set up profile</button>' : ''}`;
 }
 

@@ -3,6 +3,7 @@ import { state, exercise } from '../state.js';
 import { esc, fmtDate, fmtSet } from '../ui.js';
 import { convert } from '../units.js';
 import { goalStatus, dueText, dayTime } from '../goals.js';
+import { top } from './top.js';
 import { pace } from '../suggest.js';
 import { badges } from '../badges.js';
 import { drawChart } from '../chart.js';
@@ -56,7 +57,7 @@ export function badgesSection() {
 
 export function badgesView() {
   const all = allBadges(), got = all.filter(b => b.workoutId).sort((a, b) => b.date - a.date), rest = all.filter(b => !b.workoutId);
-  return `<a class="back" href="#/profile">‹ Profile</a><h1>Badges</h1>
+  return `${top('Badges', { back: ['#/profile', 'Profile'] })}
     ${got.length ? `<section class="block"><h2>Earned</h2><ul class="badges">${got.map(badge).join('')}</ul></section>` : ''}
     ${rest.length ? `<section class="block"><h2>${got.length ? 'Still to earn' : 'All to earn'}</h2><ul class="badges">${rest.map(badge).join('')}</ul></section>` : ''}`;
 }

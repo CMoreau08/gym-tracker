@@ -25,7 +25,7 @@ export function reviewView(id) {
     (prs.has(`${w.id}:${i}:${j}`) ? [`<li><span>${esc(exercise(e.exerciseId).name)}</span><b>${fmtSet(s, unit)}</b></li>`] : [])));
   const sets = w.exercises.reduce((n, e) => n + e.sets.filter(counts).length, 0), v = volume(w, unit), run = cardioTotals([w], unit);
   const goals = state.settings.liftGoals.filter(g => goalStatus(g, state.workouts).reached?.id === w.id), won = allBadges().filter(b => b.workoutId === w.id);
-  return `<div class="review"><h1>Workout complete</h1><p>${esc(w.name)}</p>
+  return `<div class="review"><header class="top"><h1>Workout complete</h1><p>${esc(w.name)}</p></header>
     ${bodyMap(muscleLevels(w, exercise), { animate: true, figure: state.settings.figure })}
     <dl class="stats">
       ${v || !run.sessions ? `<div><dt>Volume</dt><dd>${fmtVolume(v, unit)}</dd></div>` : ''}
