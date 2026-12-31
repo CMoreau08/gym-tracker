@@ -19,6 +19,8 @@ export const fmtClock = seconds => {
 export const fmtSet = (s, unit) =>
   s.weight ? `${convert(s.weight, s.unit, unit)} ${unit} × ${s.reps ?? 0}` : `${s.reps ?? 0} reps`;
 
+export const fmtVolume = (n, unit) => `${n.toLocaleString()} ${unit}`;
+
 let toastTimer;
 export function toast(text) {
   const el = document.getElementById('toast');

@@ -32,6 +32,7 @@ const check = n => page.locator('.check').nth(n).click();
 const shot = name => process.env.SHOTS && page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) });
 const overflow = async where => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `sideways scroll: ${where}`);
 const add = async name => { await tap('Add exercise'); await page.getByPlaceholder('Search exercises').fill(name); await page.locator('dialog .pick').first().click(); };
+const open = async () => { await tab('History'); await page.locator('.card').first().click(); };
 const cards = n => page.waitForFunction(x => location.hash === '#/history' && document.querySelectorAll('.card').length === x, n);
 const step = async (name, fn) => { await fn(); console.log('ok -', name); };
 
@@ -74,6 +75,15 @@ try {
     await tap('Finish');
     await see(/unchecked/);
     await page.locator('dialog').getByRole('button', { name: 'Finish' }).click();
+    await see('Workout complete');
+    await see('1,080 lb');
+    await see(/first Evening workout|first Morning workout|first Afternoon workout/);
+    assert.equal(await page.locator('.body .m.lv3').count() > 0, true, 'muscles light up');
+    assert.equal(await page.locator('.effort').innerText().then(t => /Chest/.test(t) && !/Quads/.test(t)), true);
+    await overflow('review');
+    await tap('Done');
+    await page.getByRole('button', { name: 'Start empty workout' }).waitFor();
+    await open();
     await see('135 lb × 8');
     assert.equal(await page.getByText('62.5').count(), 0);
   });
@@ -85,8 +95,19 @@ try {
     await w(0).fill('145'); await check(0);
     await tab('Workout'); await tap('Resume workout'); // while the rest timer is showing
     await tap('Add set'); await check(1);
+    assert.match(await page.locator('#volume').innerText(), /2,320 lb/);
     await page.evaluate(() => { const b = document.querySelector('[data-act=finish]'); b.click(); setTimeout(() => b.click(), 0); b.click(); });
+    await see('Workout complete');
+    await see('2,320 lb');
+    await see(/1,240 lb more than last time/);
+    await see('New record');
+    await shot('review');
+    await page.reload();
+    await see('Workout complete');
+    await tap('Done');
+    await open();
     await see('145 lb × 8');
+    await see('2,320 lb');
     assert.equal(await page.locator('.pr').count(), 1);
     await shot('detail');
   });
@@ -165,6 +186,10 @@ try {
     await shot('settings');
     await tab('History');
     await see('65.8 kg × 8');
+    await see(/kg volume/);
+    assert.equal(await page.locator('.bars rect.bar').count(), 2);
+    await page.locator('.bars .hit').first().click();
+    await see('490 kg');
     await shot('history');
     await tab('Settings');
     await page.getByRole('radio', { name: 'lb' }).check({ force: true });
@@ -218,6 +243,8 @@ try {
     await r(0).fill('10'); await check(0);
     await tap('Finish');
     await page.locator('dialog').getByRole('button', { name: 'Finish' }).click();
+    await see('Workout complete');
+    await open();
     await see('10 reps');
   });
 

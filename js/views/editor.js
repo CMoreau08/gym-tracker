@@ -44,7 +44,7 @@ export function editorView(mode) {
   const history = mode === 'edit' ? state.workouts.filter(x => x.id !== w.id && x.startedAt < w.startedAt) : state.workouts;
   const label = mode === 'routine' ? 'Routine name' : 'Workout name';
   return `<div class="topbar">
-      ${mode === 'active' ? '<span id="elapsed" class="clock"></span>' : '<button class="btn quiet" data-act="cancelEdit">Cancel</button>'}
+      ${mode === 'active' ? '<span class="live"><span id="elapsed" class="clock"></span><span id="volume" aria-label="Volume so far"></span></span>' : '<button class="btn quiet" data-act="cancelEdit">Cancel</button>'}
       <button class="btn primary" data-act="${mode === 'active' ? 'finish' : 'saveEdit'}">${mode === 'active' ? 'Finish' : 'Save'}</button>
     </div>
     <input class="title" data-field="name" aria-label="${label}" placeholder="${label}" value="${esc(w.name)}" maxlength="80">

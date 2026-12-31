@@ -139,8 +139,9 @@ export const actions = {
     done.name = done.name.trim() || 'Workout';
     if (!await save('workouts', done)) return;
     clearActive();
-    go(`#/history/${encodeURIComponent(done.id)}`);
+    go(`#/review/${encodeURIComponent(done.id)}`);
   },
+  done: () => go('#/workout'),
   async discard() {
     if (await ask('Discard this workout?', "You can't undo this.", [['Discard', 'yes', 'danger'], ['Keep going', '']]) !== 'yes') return;
     clearActive();

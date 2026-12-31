@@ -1,0 +1,49 @@
+import { REGIONS } from './muscles.js';
+
+// Right half of the figure, centred on x=100. The left half is its mirror image.
+const OUTLINE = 'M99 8C110 8 117 17 117 30C117 41 112 50 109 53L109 62C113 68 122 71 131 73C144 75 152 84 153 98C156 112 158 126 159 143C165 156 169 176 169 206C173 214 173 226 168 238C165 243 160 241 160 236C157 226 157 216 160 207C154 190 147 172 145 152C141 138 138 126 135 116C134 134 130 152 127 168C129 184 137 198 138 218C140 246 133 270 129 292C134 310 132 332 125 352C122 366 121 376 121 384C124 392 129 398 128 402L108 402C106 396 108 388 108 380C107 362 105 340 106 322C107 308 108 300 107 290C105 268 103 246 101 224L99 224Z';
+
+const ARMS = 'M147 150C153 146 157 147 159 150C165 162 168 184 167 204L161 205C156 190 149 172 147 150Z';
+const FRONT = {
+  traps: ['M110 63C114 68 120 71 127 73C120 76 112 76 105 75Z'],
+  chest: ['M101 80C110 77 122 77 129 81C134 88 135 98 134 106C126 115 111 117 101 112Z'],
+  shoulders: ['M131 75C143 76 151 86 151 99C151 104 149 107 147 108C141 102 136 92 131 82Z'],
+  biceps: ['M138 104C142 108 147 111 151 108C155 120 156 132 156 142C153 146 149 146 146 143C142 130 139 117 138 104Z'],
+  forearms: [ARMS],
+  abs: ['M101 118L112 119C114 124 114 130 113 134L101 134Z', 'M101 137L113 137C114 142 114 148 113 153L101 153Z', 'M101 156L113 156C114 162 114 168 113 173L101 173Z', 'M101 176L113 176C113 190 108 204 101 214Z'],
+  obliques: ['M116 119C122 118 128 115 132 111C131 130 127 148 124 164C124 174 127 184 130 193C125 192 119 189 116 184Z'],
+  quads: ['M118 200C126 200 133 206 135 218C137 242 132 264 126 284C121 280 119 270 118 258C116 238 115 216 118 200Z', 'M113 212C115 230 114 250 117 268C119 278 119 286 115 288C109 284 108 270 107 258C106 246 107 226 113 212Z'],
+  adductors: ['M103 222C106 219 109 215 111 211C107 224 105 240 105 254C103 244 102 232 103 222Z'],
+  calves: ['M124 300C131 312 130 332 122 350C119 334 119 314 124 300Z', 'M110 302C114 314 114 334 111 350C108 338 107 316 110 302Z'],
+};
+const BACK = {
+  traps: ['M101 56L108 56C109 64 118 70 128 74C120 84 112 98 101 126Z'],
+  rearDelts: ['M131 75C143 76 151 86 151 99C151 104 149 107 147 108C139 103 130 96 123 88C125 83 128 79 131 75Z'],
+  lats: ['M120 92C126 98 131 104 134 108C133 126 129 142 124 156C116 156 108 148 104 136C104 126 113 106 120 92Z'],
+  lowerBack: ['M101 134C105 146 113 156 122 160C122 168 122 176 122 182C115 184 108 188 101 194Z'],
+  triceps: ['M138 106C142 110 147 112 151 109C155 120 156 132 156 142C153 146 149 146 146 143C142 130 139 118 138 106Z'],
+  forearms: [ARMS],
+  glutes: ['M101 198C109 190 119 187 126 189C134 198 137 210 135 222C126 232 110 234 101 226Z'],
+  hamstrings: ['M121 232C128 231 133 229 136 226C136 246 131 266 126 286C121 282 119 270 119 258Z', 'M104 231C109 233 114 233 118 232C117 250 118 270 116 288C110 284 107 262 104 231Z'],
+  calves: ['M119 298C126 298 130 306 130 318C129 332 125 342 120 346C118 330 118 314 119 298Z', 'M116 298C116 314 116 328 115 342C109 338 107 328 107 318C107 308 110 300 116 298Z'],
+};
+
+function figure(regions, levels, x) {
+  const muscles = Object.entries(regions).map(([m, paths]) =>
+    `<g class="m lv${levels[m] ?? 0}">${paths.map(d => `<path d="${d}"/>`).join('')}</g>`).join('');
+  const half = `<path class="skin" d="${OUTLINE}"/>${muscles}`;
+  return `<g transform="translate(${x})">${half}<g transform="translate(200) scale(-1 1)">${half}</g></g>`;
+}
+
+const EFFORT = [[3, 'Most'], [2, 'Some'], [1, 'A little']];
+export const named = (levels, n) => Object.keys(levels).filter(m => levels[m] === n).map(m => REGIONS[m]);
+
+/** Front and back figures with worked muscles lit, and the same thing in words, which doubles as the key. */
+export function bodyMap(levels, { animate = false } = {}) {
+  return `<div class="body ${animate ? 'lighting' : ''}">
+    <svg viewBox="24 0 312 410" aria-hidden="true">${figure(FRONT, levels, 0)}${figure(BACK, levels, 160)}</svg>
+    <dl class="effort">${EFFORT.map(([n, label]) => {
+      const list = named(levels, n);
+      return list.length ? `<div><dt class="lv${n}">${label}</dt><dd>${list.join(', ')}</dd></div>` : '';
+    }).join('')}</dl></div>`;
+}

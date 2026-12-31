@@ -1,13 +1,20 @@
 import { state, exercise, allExercises, inUse } from '../state.js';
-import { esc, fmtDate, fmtLength, fmtSet } from '../ui.js';
+import { esc, fmtDate, fmtLength, fmtSet, fmtVolume } from '../ui.js';
 import { MUSCLES, search } from '../exercises.js';
-import { records, prKeys, series } from '../stats.js';
+import { records, prKeys, series, volume } from '../stats.js';
 import { e1rm } from '../units.js';
+import { muscleLevels } from '../muscles.js';
+import { bodyMap } from '../body.js';
 
 const newest = list => [...list].sort((a, b) => b.startedAt - a.startedAt);
 const best = sets => sets.reduce((a, b) => (e1rm(b) > e1rm(a) || (!e1rm(a) && !e1rm(b) && (b.reps ?? 0) > (a.reps ?? 0)) ? b : a));
 const PR = '<span class="pr" title="Personal record">★ PR</span>';
 const back = (href, label) => `<a class="back" href="${href}">‹ ${label}</a>`;
+
+const meta = (w, unit) => {
+  const v = volume(w, unit);
+  return `${fmtDate(w.startedAt)}, ${fmtLength(w.endedAt - w.startedAt)}${v ? `, ${fmtVolume(v, unit)} volume` : ''}`;
+};
 
 export function homeView() {
   return `<h1>Workout</h1>
@@ -23,14 +30,15 @@ export function homeView() {
 export function historyView() {
   const prs = prKeys(state.workouts), { unit } = state.settings;
   let month = '';
-  return `<h1>History</h1>${newest(state.workouts).map(w => {
+  const chart = state.workouts.some(w => volume(w, unit)) ? '<section class="block"><h2>Volume per workout</h2><div id="bars"></div></section>' : '';
+  return `<h1>History</h1>${chart}${newest(state.workouts).map(w => {
     const m = new Date(w.startedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     const heading = m === month ? '' : `<h2 class="month">${m}</h2>`;
     month = m;
     const count = [...prs].filter(k => k.startsWith(`${w.id}:`)).length;
     return `${heading}<a class="card block" href="#/history/${esc(encodeURIComponent(w.id))}">
       <header><h3>${esc(w.name)}</h3>${count ? `<span class="pr">★ ${count} PR${count > 1 ? 's' : ''}</span>` : ''}</header>
-      <p>${fmtDate(w.startedAt)} · ${fmtLength(w.endedAt - w.startedAt)}</p>
+      <p>${meta(w, unit)}</p>
       <ul>${w.exercises.map(e => `<li><span>${e.sets.length} × ${esc(exercise(e.exerciseId).name)}</span><span>${fmtSet(best(e.sets), unit)}</span></li>`).join('')}</ul></a>`;
   }).join('') || '<p class="empty">Finished workouts show up here.</p>'}`;
 }
@@ -40,10 +48,11 @@ export function workoutView(id) {
   if (!w) return `${back('#/history', 'History')}<p class="empty">That workout isn't here any more.</p>`;
   const prs = prKeys(state.workouts), { unit } = state.settings;
   return `${back('#/history', 'History')}<div data-id="${esc(w.id)}"><h1>${esc(w.name)}</h1>
-    <p>${fmtDate(w.startedAt)} · ${fmtLength(w.endedAt - w.startedAt)}</p>
+    <p>${meta(w, unit)}</p>
     <div class="row"><button class="btn primary" data-act="repeat">Repeat</button><button class="btn" data-act="edit">Edit</button></div>
     ${w.exercises.map((e, i) => `<section class="block"><h2><a href="#/exercise/${esc(encodeURIComponent(e.exerciseId))}">${esc(exercise(e.exerciseId).name)}</a></h2>
       <ol class="sets">${e.sets.map((s, j) => `<li><span>${fmtSet(s, unit)}</span>${prs.has(`${w.id}:${i}:${j}`) ? PR : ''}</li>`).join('')}</ol></section>`).join('')}
+    <section class="block"><h2>Muscles worked</h2>${bodyMap(muscleLevels(w, exercise))}</section>
     <button class="btn wide" data-act="saveRoutine">Save as routine</button>
     <button class="btn danger wide" data-act="deleteWorkout">Delete</button></div>`;
 }

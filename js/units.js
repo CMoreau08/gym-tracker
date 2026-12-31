@@ -1,4 +1,4 @@
-const LB_PER_KG = 2.2046226218;
+export const LB_PER_KG = 2.2046226218;
 
 /** Parse a typed number. Accepts "62,5". Anything that isn't a sane non-negative number is null. */
 export function parseNum(text) {

@@ -1,4 +1,4 @@
-import { convert, e1rm, toKg } from './units.js';
+import { convert, e1rm, toKg, LB_PER_KG } from './units.js';
 
 const byTime = history => [...history].sort((a, b) => a.startedAt - b.startedAt);
 const setsOf = (workout, id) =>
@@ -53,3 +53,15 @@ export function series(history, exerciseId, unit) {
     points: sessions.map(s => ({ t: s.t, value: value(s), workoutId: s.workoutId })).filter(p => p.value > 0),
   };
 }
+
+/** Total weight moved: weight × reps over every checked set. Bodyweight sets add nothing. */
+export function volume(workout, unit) {
+  const total = workout.exercises.flatMap(e => e.sets).filter(s => s.done).reduce((sum, s) => {
+    const w = s.weight ?? 0;
+    return sum + (s.unit === unit ? w : unit === 'kg' ? w / LB_PER_KG : w * LB_PER_KG) * (s.reps ?? 0);
+  }, 0);
+  return total < 100 ? Math.round(total * 10) / 10 : Math.round(total);
+}
+
+export const previousLike = (history, workout) =>
+  byTime(history).filter(w => w.startedAt < workout.startedAt && w.name === workout.name).at(-1) ?? null;

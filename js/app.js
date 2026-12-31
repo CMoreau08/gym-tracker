@@ -2,11 +2,12 @@ import { state, loadState, saveSettings } from './state.js';
 import { actions, changed, importFile, wireSearch } from './actions.js';
 import { editorView } from './views/editor.js';
 import { homeView, historyView, workoutView, exercisesView, exerciseView, settingsView } from './views/pages.js';
+import { reviewView } from './views/review.js';
 import { parseNum } from './units.js';
-import { series } from './stats.js';
-import { drawChart } from './chart.js';
+import { series, volume } from './stats.js';
+import { drawChart, drawBars } from './chart.js';
 import { getRest, remaining, stopRest, chime, keepAwake } from './timer.js';
-import { fmtClock } from './ui.js';
+import { fmtClock, fmtVolume } from './ui.js';
 
 export const LAST_EXPORT = 'gym.lastExport';
 const main = document.querySelector('main'), bar = document.getElementById('bar');
@@ -19,9 +20,9 @@ export const go = hash => { if (location.hash === hash) render(); else location.
 export function render() {
   const { view, id } = route(), m = mode();
   if (m && !state[m]) return location.replace('#/workout');
-  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), exercises: exercisesView, exercise: () => exerciseView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
+  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
-  const tab = { active: 'workout', routine: 'workout', edit: 'history', exercise: 'exercises' }[view] ?? view;
+  const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises' }[view] ?? view;
   document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.hash === `#/${tab}` ? 'page' : 'false'));
   if (view === 'exercises') wireSearch(main, x => go(`#/exercise/${encodeURIComponent(x)}`));
   const chart = document.getElementById('chart');
@@ -29,13 +30,22 @@ export function render() {
     const s = series(state.workouts, id, state.settings.unit);
     drawChart(chart, s.points, s.metric === 'e1rm' ? state.settings.unit : 'reps');
   }
+  const bars = document.getElementById('bars');
+  if (bars) {
+    const { unit } = state.settings;
+    const recent = [...state.workouts].sort((a, b) => a.startedAt - b.startedAt).map(w => ({ t: w.startedAt, name: w.name, value: volume(w, unit) })).filter(p => p.value).slice(-12);
+    drawBars(bars, recent, unit);
+  }
   tick();
 }
 
 function tick() {
   const now = Date.now(), rest = state.active && getRest(), onActive = mode() === 'active';
   const elapsed = document.getElementById('elapsed');
-  if (elapsed && state.active) elapsed.textContent = fmtClock(Math.floor((now - state.active.startedAt) / 1000));
+  if (elapsed && state.active) {
+    elapsed.textContent = fmtClock(Math.floor((now - state.active.startedAt) / 1000));
+    document.getElementById('volume').textContent = fmtVolume(volume(state.active, state.settings.unit), state.settings.unit);
+  }
   if (rest && rest.endAt <= now) {
     if (now - rest.endAt < 3000) chime(); // long overdue means the app was closed: no late alarm
     stopRest();
