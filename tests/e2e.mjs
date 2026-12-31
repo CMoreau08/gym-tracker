@@ -32,6 +32,7 @@ const check = n => page.locator('.check').nth(n).click();
 const shot = name => process.env.SHOTS && page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) });
 const overflow = async where => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `sideways scroll: ${where}`);
 const add = async name => { await tap('Add exercise'); await page.getByPlaceholder('Search exercises').fill(name); await page.locator('dialog .pick').first().click(); };
+const cards = n => page.waitForFunction(x => location.hash === '#/history' && document.querySelectorAll('.card').length === x, n);
 const step = async (name, fn) => { await fn(); console.log('ok -', name); };
 
 try {
@@ -82,8 +83,9 @@ try {
     assert.equal(await page.locator('.last').first().innerText(), '135 × 8');
     assert.equal(await w(0).inputValue(), '135');
     await w(0).fill('145'); await check(0);
+    await tab('Workout'); await tap('Resume workout'); // while the rest timer is showing
     await tap('Add set'); await check(1);
-    await tap('Finish');
+    await page.evaluate(() => { const b = document.querySelector('[data-act=finish]'); b.click(); setTimeout(() => b.click(), 0); b.click(); });
     await see('145 lb × 8');
     assert.equal(await page.locator('.pr').count(), 1);
     await shot('detail');
@@ -105,7 +107,8 @@ try {
     await see('Push Day');
     await shot('home');
     await page.locator('.routine').getByRole('button', { name: 'Start' }).click();
-    assert.equal(await page.locator('.set').count(), 2);
+    await page.locator('[data-set]').first().waitFor();
+    assert.equal(await page.locator('[data-set]').count(), 2);
     await tap('Discard workout');
     await page.locator('dialog').getByRole('button', { name: 'Discard' }).click();
     await tap('Start empty workout');
@@ -123,8 +126,10 @@ try {
     await tap('Save');
     await see('Leg Day');
     await page.locator('.routine', { hasText: 'Leg Day' }).getByRole('button', { name: 'Start' }).click();
-    assert.equal(await page.locator('.set').count(), 7);
+    await page.locator('[data-set]').first().waitFor();
+    assert.equal(await page.locator('[data-set]').count(), 7);
     await tab('Workout');
+    await tab('History');
     await see('Workout in progress');
     await tap('Resume');
     await tap('Discard workout');
@@ -137,6 +142,12 @@ try {
     await page.locator('dialog').getByLabel('Name').fill('<img src=x onerror=alert(1)> Press');
     await page.locator('dialog').getByRole('button', { name: 'Save' }).click();
     await see('<img src=x onerror=alert(1)> Press');
+    await tab('Exercises');
+    await tap('New exercise');
+    await page.locator('dialog').getByLabel('Name').fill('push up');
+    await page.locator('dialog').getByRole('button', { name: 'Save' }).click();
+    assert.equal(await page.locator('#toast:popover-open').count(), 1, 'message shows above the dialog');
+    await page.locator('dialog').getByRole('button', { name: 'Cancel' }).click();
     assert.equal(await page.locator('main img').count(), 0);
     await page.getByPlaceholder('Search exercises').fill('');
     await shot('exercises');
@@ -170,8 +181,9 @@ try {
     const choose = async f => { const [c] = await Promise.all([page.waitForEvent('filechooser'), tap('Import')]); await c.setFiles(f); };
     await choose(join(tmp, 'bad.json'));
     await see(/isn't a gym tracker backup/);
+    await tap('OK');
     await tab('History');
-    assert.equal(await page.locator('.card').count(), 2);
+    await cards(2);
     await fresh();
     await tab('Settings');
     await choose(file);
@@ -179,15 +191,14 @@ try {
     await tap('Replace');
     await tab('History');
     await see('Push Day');
-    assert.equal(await page.locator('.card').count(), 2);
+    await cards(2);
   });
 
   await step('delete a workout', async () => {
     await page.locator('.card').first().click();
     await tap('Delete');
     await page.locator('dialog').getByRole('button', { name: 'Delete' }).click();
-    await page.locator('.card').first().waitFor();
-    assert.equal(await page.locator('.card').count(), 1);
+    await cards(1);
   });
 
   await step('every shipped file is cached for offline use', async () => {
