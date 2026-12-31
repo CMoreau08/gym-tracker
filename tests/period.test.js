@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { range, buckets, inRange, totals, streaks, compareTo } from '../js/period.js';
+import { range, buckets, inRange, totals, streaks, compareTo, trainingDay } from '../js/period.js';
 import { groupSets, muscleLoad, GROUP_NAMES } from '../js/muscles.js';
 import { BUILTIN } from '../js/exercises.js';
 
@@ -91,4 +91,25 @@ test('volume comparisons fit the size', () => {
   assert.equal(compareTo(100), '');
   assert.match(compareTo(3100), /2 cars/);
   assert.match(compareTo(6100), /an elephant/);
+});
+
+test('a day runs midnight to midnight, and its chart is the 14 days up to it', () => {
+  const r = range('day', 0, NOW);
+  assert.deepEqual([day(r.start), day(r.end), r.label], [[2026, 12, 31, 0], [2027, 1, 1, 0], 'Today']);
+  assert.equal(range('day', -1, NOW).label, 'Yesterday');
+  const b = buckets('day', r, []);
+  assert.equal(b.length, 14);
+  assert.deepEqual(day(b[0].start), [2026, 12, 18, 0]);
+  assert.equal(b.at(-1).end, r.end);
+});
+
+test('day arrows skip rest days, and forward always gets back to today', () => {
+  const ws = [W(at(2026, 12, 28)), W(at(2026, 12, 20)), W(at(2026, 3, 1))];
+  assert.equal(trainingDay(ws, 0, -1, NOW), -3);
+  assert.equal(trainingDay(ws, -3, -1, NOW), -11);
+  assert.equal(trainingDay(ws, -11, 1, NOW), -3);
+  assert.equal(trainingDay(ws, -3, 1, NOW), 0);
+  assert.equal(trainingDay(ws, 0, 1, NOW), null);
+  assert.equal(day(range('day', trainingDay(ws, -11, -1, NOW), NOW).start).join(), '2026,3,1,0', 'across clock changes');
+  assert.equal(trainingDay(ws, -305, -1, NOW), null);
 });

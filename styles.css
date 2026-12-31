@@ -119,6 +119,7 @@ main:has(.topbar) { padding-top: 0; }
 @keyframes light { from { opacity: 0; } }
 
 .bars text { fill: var(--dim); font-size: 12px; }
+.five label { flex: 1 1 auto; } .five span { font-size: .9375rem; padding: 0 6px; }
 .period { display: flex; align-items: center; justify-content: space-between; margin: 8px 0; }
 .period .icon { font-size: 1.75rem; } .icon:disabled { opacity: .25; cursor: default; }
 .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; margin: 16px 0; }

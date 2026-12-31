@@ -2,12 +2,12 @@ import { state, exercise } from '../state.js';
 import { esc, fmtDate, fmtLength, fmtSet, fmtVolume } from '../ui.js';
 import { volume, prKeys } from '../stats.js';
 import { toKg } from '../units.js';
-import { range, buckets, inRange, totals, streaks, compareTo } from '../period.js';
+import { range, buckets, inRange, totals, streaks, compareTo, trainingDay } from '../period.js';
 import { REGIONS, GROUP_NAMES, muscleLoad, levelsOf, groupSets } from '../muscles.js';
 import { bodyMap } from '../body.js';
 import { drawBars } from '../chart.js';
 
-const KINDS = [['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['life', 'Lifetime']];
+const KINDS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['life', 'Lifetime']];
 const METRICS = [['volume', 'Volume'], ['sets', 'Sets'], ['reps', 'Reps'], ['workouts', 'Workouts']];
 const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 const top = (list, score) => list.reduce((a, b) => (!a || score(b) > score(a) ? b : a), null);
@@ -62,9 +62,9 @@ function highlights(workouts, unit) {
   const row = (label, value, note, w) => `<a href="#/history/${esc(encodeURIComponent(w.id))}"><dt>${label}</dt><dd><b>${value}</b><small>${note}</small></dd></a>`;
   return `<dl class="highlights">
     ${lift && toKg(lift.s) ? row('Heaviest lift', fmtSet(lift.s, unit), esc(exercise(lift.e.exerciseId).name), lift.w) : ''}
-    ${volume(big, unit) ? row('Most volume', fmtVolume(volume(big, unit), unit), `${esc(big.name)}, ${fmtDate(big.startedAt)}`, big) : ''}
-    ${row('Longest workout', fmtLength(long.endedAt - long.startedAt), `${esc(long.name)}, ${fmtDate(long.startedAt)}`, long)}
-    ${workouts.length > 2 ? `<div><dt>Favorite day</dt><dd><b>${weekday}</b><small>${plural(times, 'workout')}</small></dd></div>` : ''}</dl>`;
+    ${workouts.length > 1 && volume(big, unit) ? row('Most volume', fmtVolume(volume(big, unit), unit), `${esc(big.name)}, ${fmtDate(big.startedAt)}`, big) : ''}
+    ${workouts.length > 1 ? row('Longest workout', fmtLength(long.endedAt - long.startedAt), `${esc(long.name)}, ${fmtDate(long.startedAt)}`, long) : ''}
+    ${weekdays.size > 1 && workouts.length > 2 ? `<div><dt>Favorite day</dt><dd><b>${weekday}</b><small>${plural(times, 'workout')}</small></dd></div>` : ''}</dl>`;
 }
 
 function favourites(workouts) {
@@ -77,14 +77,16 @@ function favourites(workouts) {
 export function statsView() {
   const { kind, offset, now, r, workouts } = current(), { unit, figure } = state.settings;
   const first = Math.min(...state.workouts.map(w => w.startedAt)), run = streaks(state.workouts, now);
-  const t = totals(workouts, unit), was = kind === 'life' ? null : totals(inRange(state.workouts, range(kind, offset - 1, now)), unit);
+  // For a day, compare with the last day trained rather than the day before, which is often a rest day.
+  const prevOffset = kind === 'day' ? trainingDay(state.workouts, offset, -1, now) : offset - 1;
+  const before = kind === 'life' || prevOffset === null ? null : inRange(state.workouts, range(kind, prevOffset, now));
+  const t = totals(workouts, unit), was = before && totals(before, unit);
   const prs = [...prKeys(state.workouts)], records = list => { const ids = new Set(list.map(w => w.id)); return prs.filter(k => ids.has(k.split(':').slice(0, -2).join(':'))).length; };
-  const tile = (label, value, before) => `<div><dt>${label}</dt><dd>${value}</dd>${was?.workouts ? `<small>${kind[0].toUpperCase() + kind.slice(1)} before: ${before}</small>` : ''}</div>`;
-  const before = was && inRange(state.workouts, range(kind, offset - 1, now));
+  const tile = (label, value, then) => `<div><dt>${label}</dt><dd>${value}</dd>${was?.workouts ? `<small>${kind === 'day' ? 'Last time' : `${kind[0].toUpperCase() + kind.slice(1)} before`}: ${then}</small>` : ''}</div>`;
   const load = muscleLoad(workouts, exercise);
   return `<h1>Stats</h1>
-    <div class="segment">${KINDS.map(([k, label]) => `<label><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>
-    ${kind === 'life' ? '' : `<div class="period"><button class="icon" data-act="earlier" aria-label="Earlier" ${r.start <= first && offset < 0 ? 'disabled' : ''}>‹</button>
+    <div class="segment five">${KINDS.map(([k, label]) => `<label><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>
+    ${kind === 'life' ? '' : `<div class="period"><button class="icon" data-act="earlier" aria-label="Earlier" ${(kind === 'day' ? prevOffset === null : r.start <= first && offset < 0) ? 'disabled' : ''}>‹</button>
       <h2>${r.label}</h2><button class="icon" data-act="later" aria-label="Later" ${offset === 0 ? 'disabled' : ''}>›</button></div>`}
     ${workouts.length ? `<dl class="totals">
       ${tile('Workouts', t.workouts, was?.workouts)}
@@ -93,19 +95,20 @@ export function statsView() {
       ${tile('Reps', t.reps.toLocaleString(), was?.reps.toLocaleString())}
       ${tile('Time', fmtLength(t.time), was && fmtLength(was.time))}
       ${tile('Records', records(workouts), before && records(before))}</dl>
-      <p>${compareTo(totals(workouts, 'kg').volume)}</p>` : `<p class="empty">No workouts ${kind === 'life' ? 'yet. Finish one and your stats start here' : `in this ${kind}`}.</p>`}
+      <p>${compareTo(totals(workouts, 'kg').volume)}</p>` : `<p class="empty">No workouts ${kind === 'life' ? 'yet. Finish one and your stats start here' : kind === 'day' ? 'today' : `in this ${kind}`}.</p>`}
     ${state.workouts.length ? `<section class="block"><h2>Streaks</h2><dl class="stats">
       <div><dt>Current</dt><dd>${plural(run.weeksNow, 'week')}</dd></div><div><dt>Longest</dt><dd>${plural(run.weeksBest, 'week')}</dd></div>
       <div><dt>Days in a row</dt><dd>${plural(run.daysBest, 'day')}</dd></div></dl>
       <p>One workout keeps the week's streak going. These count all your workouts.</p></section>` : ''}
     ${workouts.length ? `
-    <section class="block"><div class="section"><h2>Over time</h2><select name="metric" aria-label="Chart">${METRICS.map(([m, label]) =>
+    <section class="block"><div class="section"><h2>${kind === 'day' ? 'Last 14 days' : 'Over time'}</h2><select name="metric" aria-label="Chart">${METRICS.map(([m, label]) =>
       `<option value="${m}" ${m === state.stats.metric ? 'selected' : ''}>${label}</option>`).join('')}</select></div><div id="over-time"></div></section>
     ${kind === 'year' ? `<section class="block"><h2>Training days</h2>${calendar(r, workouts, unit)}</section>` : ''}
     <section class="block"><h2>Muscle balance</h2>${radar(groupSets(workouts, exercise))}</section>
     <section class="block"><h2>Muscle heat map</h2>${bodyMap(levelsOf(load), { figure })}</section>
     ${Object.keys(load).length ? `<section class="block"><h2>Sets per muscle</h2>${ranking(load)}</section>` : ''}
-    <section class="block"><h2>Highlights</h2>${highlights(workouts, unit)}</section>
+    ${kind === 'day' ? `<section class="block"><h2>${workouts.length > 1 ? 'Workouts' : 'Workout'}</h2><ul class="sets">${workouts.map(w => `<li><a href="#/history/${esc(encodeURIComponent(w.id))}">${esc(w.name)}</a><b>${fmtLength(w.endedAt - w.startedAt)}</b></li>`).join('')}</ul></section>` : ''}
+    ${workouts.length > 1 || t.volume ? `<section class="block"><h2>Highlights</h2>${highlights(workouts, unit)}</section>` : ''}
     <section class="block"><h2>Most used exercises</h2>${favourites(workouts)}</section>` : ''}`;
 }
 
@@ -114,6 +117,7 @@ export function drawStats() {
   const el = document.getElementById('over-time');
   if (!el) return;
   const { kind, r, workouts, now } = current(), { metric } = state.stats, { unit } = state.settings;
-  const items = buckets(kind, r, workouts, now).map(b => ({ label: b.label, short: b.short, value: totals(inRange(workouts, b), unit)[metric] }));
+  const from = kind === 'day' ? state.workouts : workouts; // a day's chart shows the days leading up to it
+  const items = buckets(kind, r, workouts, now).map(b => ({ label: b.label, short: b.short, value: totals(inRange(from, b), unit)[metric] }));
   drawBars(el, items, n => (metric === 'volume' ? fmtVolume(n, unit) : plural(n, metric.slice(0, -1))));
 }

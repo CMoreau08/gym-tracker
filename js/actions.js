@@ -1,6 +1,7 @@
 // What each button does. Keys match data-act in the views.
 import { state, exercise, allExercises, save, destroy, saveActive, importAll } from './state.js';
 import { start, newSets, finish, toRoutine, newId } from './workout.js';
+import { trainingDay } from './period.js';
 import { MUSCLES } from './exercises.js';
 import { makeBackup, parseBackup } from './backup.js';
 import { startRest, stopRest, adjustRest } from './timer.js';
@@ -67,6 +68,12 @@ function clearActive() {
   state.active = null;
   saveActive();
   stopRest();
+}
+
+function stepStats(step) {
+  const s = state.stats;
+  s.offset = s.kind === 'day' ? trainingDay(state.workouts, s.offset, step, Date.now()) ?? s.offset : s.offset + step;
+  render();
 }
 
 const partOfDay = () => { const h = new Date().getHours(); return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'; };
@@ -172,7 +179,7 @@ export const actions = {
       && await destroy('workouts', id)) go('#/history');
   },
 
-  earlier: () => { state.stats.offset--; render(); }, later: () => { state.stats.offset++; render(); },
+  earlier: () => stepStats(-1), later: () => stepStats(1),
 
   newRoutine() { state.routine = { id: newId(), name: '', exercises: [] }; go('#/routine'); },
   async saveRoutine(el) {

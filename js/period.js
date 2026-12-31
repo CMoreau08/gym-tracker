@@ -10,6 +10,10 @@ const fmt = (t, o) => new Date(t).toLocaleDateString(undefined, o);
 /** offset 0 is the current period, -1 the one before. end is exclusive. */
 export function range(kind, offset, now) {
   const [y, m] = parts(now), short = { month: 'short', day: 'numeric' };
+  if (kind === 'day') {
+    const start = dayStart(now, offset);
+    return { start, end: dayStart(now, offset + 1), label: ['Today', 'Yesterday'][-offset] ?? fmt(start, { weekday: 'long', month: 'short', day: 'numeric', ...(parts(start)[0] === y ? {} : { year: 'numeric' }) }) };
+  }
   if (kind === 'week') {
     const start = weekStart(now, offset), end = weekStart(now, offset + 1);
     return { start, end, label: offset ? `${fmt(start, short)} to ${fmt(dayStart(end, -1), short)}` : 'This week' };
@@ -20,6 +24,14 @@ export function range(kind, offset, now) {
   }
   if (kind === 'year') return { start: date(y + offset, 0), end: date(y + offset + 1, 0), label: String(y + offset) };
   return { start: -Infinity, end: Infinity, label: 'Lifetime' };
+}
+
+/** The offset of the nearest training day before (step -1) or after (step 1) this one, or null. Forward ends at today. */
+export function trainingDay(workouts, offset, step, now) {
+  if (step > 0 && offset >= 0) return null;
+  const from = dayStart(now, offset), today = dayStart(now), days = workouts.map(w => dayStart(w.startedAt)).filter(d => d <= today);
+  const to = step < 0 ? Math.max(...days.filter(d => d < from)) : Math.min(today, ...days.filter(d => d > from));
+  return Number.isFinite(to) ? Math.round((to - today) / 86400000) || 0 : null; // rounding absorbs clock changes
 }
 
 export const inRange = (workouts, { start, end }) => workouts.filter(w => w.startedAt >= start && w.startedAt < end);
@@ -33,6 +45,7 @@ export function buckets(kind, { start, end }, workouts, now = Date.now()) {
   };
   const month = t => { const [y, m] = parts(t); return date(y, m + 1); };
   const day = { weekday: 'short', month: 'short', day: 'numeric' }, long = { month: 'long', year: 'numeric' };
+  if (kind === 'day') return slices(dayStart(start, -13), end, t => dayStart(t, 1), day, t => fmt(t, { weekday: 'narrow' }));
   if (kind === 'week') return slices(start, end, t => dayStart(t, 1), day, t => fmt(t, { weekday: 'narrow' }));
   if (kind === 'month') return slices(start, end, t => dayStart(t, 1), day, (t, i) => (i % 7 ? '' : String(i + 1)));
   if (kind === 'year') return slices(start, end, month, long, t => fmt(t, { month: 'narrow' }));

@@ -229,6 +229,13 @@ try {
     await overflow('stats');
     await page.getByLabel('Chart').selectOption('reps');
     await see(/^22 reps$/);
+    await page.getByRole('radio', { name: 'Day', exact: true }).check({ force: true });
+    await see('Today');
+    assert.equal(await tile('Workouts'), '2');
+    await see('Last 14 days');
+    assert.equal(await page.locator('.bars .bar').count(), 14);
+    assert.equal(await page.getByRole('button', { name: 'Earlier' }).isDisabled(), true, 'no earlier training day');
+    await overflow('day');
     for (const kind of ['Month', 'Year', 'Lifetime']) {
       await page.getByRole('radio', { name: kind }).check({ force: true });
       await page.waitForFunction(k => document.querySelector('[name=kind]:checked').value === k, { Month: 'month', Year: 'year', Lifetime: 'life' }[kind]);
