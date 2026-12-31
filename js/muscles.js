@@ -54,15 +54,39 @@ export function musclesFor(ex) {
   return { primary, secondary };
 }
 
-/** {region: 1 to 3}, relative to the muscle worked hardest. A set counts 1 for main muscles and a half for helping ones. */
-export function muscleLevels(workout, lookup) {
+const checked = e => e.sets.filter(s => s.done).length;
+
+/** {region: sets} over some workouts. A set counts 1 for main muscles and a half for helping ones. */
+export function muscleLoad(workouts, lookup) {
   const load = {};
-  for (const e of workout.exercises) {
-    const sets = e.sets.filter(s => s.done).length;
-    const { primary, secondary } = musclesFor(lookup(e.exerciseId));
+  for (const e of workouts.flatMap(w => w.exercises)) {
+    const sets = checked(e), { primary, secondary } = musclesFor(lookup(e.exerciseId));
+    if (!sets) continue;
     for (const m of primary) load[m] = (load[m] ?? 0) + sets;
     for (const m of secondary) load[m] = (load[m] ?? 0) + sets / 2;
   }
+  return load;
+}
+
+/** {region: 1 to 3}, relative to the muscle worked hardest. */
+export function levelsOf(load) {
   const top = Math.max(...Object.values(load));
-  return Object.fromEntries(Object.entries(load).filter(([, n]) => n > 0).map(([m, n]) => [m, n >= top * 0.8 ? 3 : n >= top * 0.4 ? 2 : 1]));
+  return Object.fromEntries(Object.entries(load).map(([m, n]) => [m, n >= top * 0.8 ? 3 : n >= top * 0.4 ? 2 : 1]));
+}
+export const muscleLevels = (workout, lookup) => levelsOf(muscleLoad([workout], lookup));
+
+const BALANCE = {
+  Shoulders: ['shoulders', 'rearDelts'], Chest: ['chest'], Arms: ['biceps', 'triceps', 'forearms'],
+  Core: ['abs', 'obliques'], Legs: ['quads', 'adductors', 'hamstrings', 'glutes', 'calves'], Back: ['traps', 'lats', 'lowerBack'],
+};
+export const GROUP_NAMES = Object.keys(BALANCE);
+
+/** {group: sets}. A squat is one legs set, though it works several leg muscles. */
+export function groupSets(workouts, lookup) {
+  const out = Object.fromEntries(GROUP_NAMES.map(g => [g, 0]));
+  for (const e of workouts.flatMap(w => w.exercises)) {
+    const { primary, secondary } = musclesFor(lookup(e.exerciseId)), has = (list, g) => list.some(m => BALANCE[g].includes(m));
+    for (const g of GROUP_NAMES) out[g] += checked(e) * (has(primary, g) ? 1 : has(secondary, g) ? 0.5 : 0);
+  }
+  return out;
 }

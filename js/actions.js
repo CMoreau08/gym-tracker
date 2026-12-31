@@ -172,6 +172,8 @@ export const actions = {
       && await destroy('workouts', id)) go('#/history');
   },
 
+  earlier: () => { state.stats.offset--; render(); }, later: () => { state.stats.offset++; render(); },
+
   newRoutine() { state.routine = { id: newId(), name: '', exercises: [] }; go('#/routine'); },
   async saveRoutine(el) {
     const w = state.workouts.find(x => x.id === idOf(el));

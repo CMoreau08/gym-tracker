@@ -2,13 +2,14 @@ import { state, loadState, saveSettings } from './state.js';
 import { actions, changed, importFile, wireSearch } from './actions.js';
 import { editorView } from './views/editor.js';
 import { homeView, historyView, workoutView, exercisesView, exerciseView, settingsView } from './views/pages.js';
+import { statsView, drawStats } from './views/stats.js';
 import { reviewView } from './views/review.js';
 import { parseNum } from './units.js';
 import { series, volume } from './stats.js';
 import { drawChart, drawBars } from './chart.js';
 import { getRest, remaining, stopRest, chime, keepAwake } from './timer.js';
 import { startUpdates, applyUpdate } from './update.js';
-import { fmtClock, fmtVolume } from './ui.js';
+import { fmtClock, fmtDate, fmtVolume } from './ui.js';
 
 export const LAST_EXPORT = 'gym.lastExport';
 const main = document.querySelector('main'), bar = document.getElementById('bar');
@@ -21,7 +22,7 @@ export const go = hash => { if (location.hash === hash) render(); else location.
 export function render() {
   const { view, id } = route(), m = mode();
   if (m && !state[m]) return location.replace('#/workout');
-  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
+  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), stats: statsView, exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
   const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises' }[view] ?? view;
   document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.hash === `#/${tab}` ? 'page' : 'false'));
@@ -34,9 +35,10 @@ export function render() {
   const bars = document.getElementById('bars');
   if (bars) {
     const { unit } = state.settings;
-    const recent = [...state.workouts].sort((a, b) => a.startedAt - b.startedAt).map(w => ({ t: w.startedAt, name: w.name, value: volume(w, unit) })).filter(p => p.value).slice(-12);
-    drawBars(bars, recent, unit);
+    const recent = [...state.workouts].sort((a, b) => a.startedAt - b.startedAt).map(w => ({ label: `${w.name}, ${fmtDate(w.startedAt)}`, value: volume(w, unit) })).filter(p => p.value).slice(-12);
+    drawBars(bars, recent, n => fmtVolume(n, unit));
   }
+  drawStats();
   tick();
 }
 
@@ -103,6 +105,8 @@ main.addEventListener('input', e => {
 main.addEventListener('focusin', e => { if (e.target.matches('.set input')) e.target.select(); });
 main.addEventListener('change', async e => {
   if (['unit', 'figure'].includes(e.target.name)) await saveSettings({ [e.target.name]: e.target.value });
+  if (e.target.name === 'kind') { Object.assign(state.stats, { kind: e.target.value, offset: 0 }); render(); }
+  if (e.target.name === 'metric') { state.stats.metric = e.target.value; drawStats(); }
   if (e.target.name === 'rest') await saveSettings({ rest: Number(e.target.value) });
   if (e.target.id === 'file' && e.target.files[0]) { const [f] = e.target.files; e.target.value = ''; await importFile(f); }
 });

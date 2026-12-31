@@ -1,4 +1,4 @@
-import { fmtDate, fmtVolume } from './ui.js';
+import { esc, fmtDate } from './ui.js';
 
 const H = 190, TOP = 12, BOTTOM = 26, LEFT = 40, RIGHT = 12;
 
@@ -47,25 +47,26 @@ export function drawChart(el, points, suffix) {
   show(points.at(-1));
 }
 
-/** One bar per workout. Tap a bar to read it; the latest is selected to start with. */
-export function drawBars(el, items, unit) {
-  const width = el.clientWidth, h = 96, slot = Math.min(48, width / items.length), w = Math.min(28, slot - 4);
-  const max = Math.max(...items.map(i => i.value));
+/** items: {label, value, short?}. Tap a bar to read it; the latest with a value is selected to start with. */
+export function drawBars(el, items, format) {
+  const width = el.clientWidth, h = 96, slot = Math.min(48, width / items.length), w = Math.min(28, slot - (slot < 16 ? 2 : 4));
+  const max = Math.max(...items.map(i => i.value), 1), axis = items.some(i => i.short) ? 20 : 0;
   el.innerHTML = `<p class="readout"><strong></strong> <span></span></p>
-    <svg class="bars" width="${width}" height="${h}" viewBox="0 0 ${width} ${h}">
+    <svg class="bars" width="${width}" height="${h + axis}" viewBox="0 0 ${width} ${h + axis}">
       ${items.map((it, i) => {
-        const bh = Math.max(4, (it.value / max) * (h - 1)), x = i * slot, r = Math.min(4, bh);
-        return `<rect class="bar" x="${x}" y="${h - bh}" width="${w}" height="${bh + r}" rx="${r}"/>
-          <rect class="hit" x="${x - 2}" y="0" width="${slot}" height="${h}" tabindex="0" role="button" aria-label="${fmtDate(it.t)}, ${fmtVolume(it.value, unit)}" data-i="${i}"/>`;
+        const bh = it.value && Math.max(4, (it.value / max) * (h - 1)), x = i * slot, r = Math.min(4, bh, w / 2);
+        return `<path class="bar" d="M${x} ${h}v${r - bh}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${bh - r}z"/>
+          ${it.short ? `<text x="${x + w / 2}" y="${h + 16}" text-anchor="middle">${esc(it.short)}</text>` : ''}
+          <rect class="hit" x="${x - 1}" y="0" width="${slot}" height="${h + axis}" tabindex="0" role="button" aria-label="${esc(it.label)}, ${format(it.value)}" data-i="${i}"/>`;
       }).join('')}
       <line class="grid" x1="0" x2="${width}" y1="${h - 0.5}" y2="${h - 0.5}"/></svg>`;
   const bars = el.querySelectorAll('.bar');
   const show = i => {
     bars.forEach((b, j) => b.classList.toggle('on', i === j));
-    el.querySelector('strong').textContent = fmtVolume(items[i].value, unit);
-    el.querySelector('.readout span').textContent = `${items[i].name}, ${fmtDate(items[i].t)}`;
+    el.querySelector('strong').textContent = format(items[i].value);
+    el.querySelector('.readout span').textContent = items[i].label;
   };
   for (const type of ['pointerover', 'click', 'focusin'])
     el.querySelector('svg').addEventListener(type, e => { if (e.target.dataset.i) show(Number(e.target.dataset.i)); });
-  show(items.length - 1);
+  show(Math.max(0, items.findLastIndex(i => i.value)));
 }

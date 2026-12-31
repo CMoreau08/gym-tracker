@@ -204,7 +204,8 @@ try {
     await tab('History');
     await see('65.8 kg × 8');
     await see(/kg volume/);
-    assert.equal(await page.locator('.bars rect.bar').count(), 2);
+    await page.locator('.bars .bar').first().waitFor();
+    assert.equal(await page.locator('.bars .bar').count(), 2);
     await page.locator('.bars .hit').first().click();
     await see('490 kg');
     await shot('history');
@@ -212,6 +213,37 @@ try {
     await page.getByRole('radio', { name: 'lb' }).check({ force: true });
     await tab('History');
     await see('145 lb × 8');
+  });
+
+  await step('stats', async () => {
+    await tab('Stats');
+    await see('This week');
+    const tile = async name => (await page.locator('.totals div', { has: page.getByText(name, { exact: true }) }).locator('dd').innerText()).trim();
+    assert.equal(await tile('Workouts'), '2');
+    assert.equal(await tile('Volume'), '3,110 lb');
+    assert.equal(await tile('Sets'), '3');
+    assert.equal(await tile('Reps'), '22');
+    assert.equal(await page.locator('.radar text').count(), 12);
+    assert.equal(await page.locator('.body .m.lv3').count() > 0, true);
+    await see('Bench Press (Barbell)');
+    await overflow('stats');
+    await page.getByLabel('Chart').selectOption('reps');
+    await see(/^22 reps$/);
+    for (const kind of ['Month', 'Year', 'Lifetime']) {
+      await page.getByRole('radio', { name: kind }).check({ force: true });
+      await page.waitForFunction(k => document.querySelector('[name=kind]:checked').value === k, { Month: 'month', Year: 'year', Lifetime: 'life' }[kind]);
+      assert.equal(await tile('Workouts'), '2', kind);
+      await overflow(kind);
+    }
+    assert.equal(await page.getByRole('button', { name: 'Earlier' }).count(), 0, 'lifetime has nowhere to go');
+    await page.getByRole('radio', { name: 'Week' }).check({ force: true });
+    assert.equal(await page.getByRole('button', { name: 'Later' }).isDisabled(), true);
+    await tap('Earlier');
+    await see(/No workouts/);
+    assert.equal(await page.locator('.radar').count(), 0);
+    await tap('Later');
+    await see('This week');
+    assert.equal(await tile('Workouts'), '2');
   });
 
   await step('export, wipe, import', async () => {

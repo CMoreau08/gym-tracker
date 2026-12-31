@@ -9,6 +9,7 @@ export const state = {
   workouts: [], routines: [], exercises: [], settings: { ...db.DEFAULTS },
   active: null,  // the workout in progress
   edit: null,    // a copy of a past workout being edited
+  stats: { kind: 'week', offset: 0, metric: 'volume' }, // what the stats tab is showing
   routine: null, // a copy of a routine being edited
 };
 

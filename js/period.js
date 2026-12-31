@@ -1,0 +1,81 @@
+// Time ranges, totals and streaks for the stats tab. Dates go through the Date constructor, so clock changes don't matter.
+import { volume } from './stats.js';
+
+const date = (y, m, d = 1) => new Date(y, m, d).getTime();
+const parts = t => { const d = new Date(t); return [d.getFullYear(), d.getMonth(), d.getDate()]; };
+const dayStart = (t, add = 0) => { const [y, m, d] = parts(t); return date(y, m, d + add); };
+const weekStart = (t, add = 0) => dayStart(t, add * 7 - (new Date(t).getDay() + 6) % 7); // Monday
+const fmt = (t, o) => new Date(t).toLocaleDateString(undefined, o);
+
+/** offset 0 is the current period, -1 the one before. end is exclusive. */
+export function range(kind, offset, now) {
+  const [y, m] = parts(now), short = { month: 'short', day: 'numeric' };
+  if (kind === 'week') {
+    const start = weekStart(now, offset), end = weekStart(now, offset + 1);
+    return { start, end, label: offset ? `${fmt(start, short)} to ${fmt(dayStart(end, -1), short)}` : 'This week' };
+  }
+  if (kind === 'month') {
+    const start = date(y, m + offset);
+    return { start, end: date(y, m + offset + 1), label: fmt(start, { month: 'long', year: 'numeric' }) };
+  }
+  if (kind === 'year') return { start: date(y + offset, 0), end: date(y + offset + 1, 0), label: String(y + offset) };
+  return { start: -Infinity, end: Infinity, label: 'Lifetime' };
+}
+
+export const inRange = (workouts, { start, end }) => workouts.filter(w => w.startedAt >= start && w.startedAt < end);
+
+/** Slices of the period for the chart: {start, end, label, short}. */
+export function buckets(kind, { start, end }, workouts, now = Date.now()) {
+  const slices = (from, to, next, label, short) => {
+    const out = [];
+    for (let s = from; s < to;) { const e = next(s); out.push({ start: s, end: e, label: fmt(s, label), short: short(s, out.length) }); s = e; }
+    return out;
+  };
+  const month = t => { const [y, m] = parts(t); return date(y, m + 1); };
+  const day = { weekday: 'short', month: 'short', day: 'numeric' }, long = { month: 'long', year: 'numeric' };
+  if (kind === 'week') return slices(start, end, t => dayStart(t, 1), day, t => fmt(t, { weekday: 'narrow' }));
+  if (kind === 'month') return slices(start, end, t => dayStart(t, 1), day, (t, i) => (i % 7 ? '' : String(i + 1)));
+  if (kind === 'year') return slices(start, end, month, long, t => fmt(t, { month: 'narrow' }));
+  if (!workouts.length) return [];
+  const [y, m] = parts(Math.min(...workouts.map(w => w.startedAt))), [ny, nm] = parts(Math.max(now, ...workouts.map(w => w.startedAt)));
+  if ((ny - y) * 12 + nm - m < 12) return slices(date(y, m), date(ny, nm + 1), month, long, t => fmt(t, { month: 'narrow' }));
+  return slices(date(y, 0), date(ny + 1, 0), t => date(parts(t)[0] + 1, 0), { year: 'numeric' }, t => `’${String(parts(t)[0]).slice(2)}`);
+}
+
+export function totals(workouts, unit) {
+  const sets = workouts.flatMap(w => w.exercises.flatMap(e => e.sets));
+  return {
+    workouts: workouts.length,
+    volume: volume({ exercises: workouts.flatMap(w => w.exercises) }, unit),
+    sets: sets.length,
+    reps: sets.reduce((n, s) => n + (s.reps ?? 0), 0),
+    time: workouts.reduce((n, w) => n + w.endedAt - w.startedAt, 0),
+  };
+}
+
+function longest(starts, next) {
+  let best = 0, run = 0, prev;
+  for (const s of [...new Set(starts)].sort((a, b) => a - b)) {
+    run = prev !== undefined && next(prev) === s ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = s;
+  }
+  return best;
+}
+
+/** A week counts with one workout in it. The current streak isn't broken until a whole week goes by without one. */
+export function streaks(workouts, now) {
+  const weeks = new Set(workouts.map(w => weekStart(w.startedAt)));
+  let at = weekStart(now), weeksNow = 0;
+  if (!weeks.has(at)) at = weekStart(now, -1);
+  while (weeks.has(at)) { weeksNow++; at = weekStart(at, -1); }
+  return { weeksNow, weeksBest: longest(weeks, t => weekStart(t, 1)), daysBest: longest(workouts.map(w => dayStart(w.startedAt)), t => dayStart(t, 1)) };
+}
+
+const THINGS = [[180000, 'a jumbo jet', 'jumbo jets'], [12000, 'a school bus', 'school buses'], [6000, 'an elephant', 'elephants'], [1500, 'a car', 'cars'], [450, 'a grand piano', 'grand pianos']];
+export function compareTo(kg) {
+  const hit = THINGS.find(([size]) => kg >= size * 0.95);
+  if (!hit) return '';
+  const n = Math.round(kg / hit[0]);
+  return `That's about the weight of ${n > 1 ? `${n.toLocaleString()} ${hit[2]}` : hit[1]}.`;
+}
