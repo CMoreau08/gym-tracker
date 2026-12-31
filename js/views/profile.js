@@ -1,8 +1,8 @@
-// The profile, opened from the top corner of any tab: your details, a calendar of days trained, then the stats.
+// The profile, opened from the top corner of any tab: your details, goals and progress, then the stats.
 import { state } from '../state.js';
 import { esc, fmtHeight } from '../ui.js';
 import { convert } from '../units.js';
-import { ageOn, monthGrid, range, inRange, timeSince } from '../period.js';
+import { ageOn, range, inRange, timeSince } from '../period.js';
 import { top } from './top.js';
 import { statsView } from './stats.js';
 import { goalsSection, weightSection, badgesSection } from './progress.js';
@@ -35,22 +35,9 @@ function weeklyGoal() {
       <p>${done >= goal ? 'Goal reached: ' : ''}${done} of ${goal} workout${goal > 1 ? 's' : ''} this week.${done < goal ? ` ${goal - done} to go.` : ''}</p>` : '<p>Pick how many workouts you want to do each week.</p>'}</section>`;
 }
 
-function calendar() {
-  const now = Date.now(), g = monthGrid(state.workouts, state.calendar, now), trained = g.days.filter(d => d.count).length;
-  const shown = state.stats.kind === 'day' ? state.stats.offset : null;
-  const cell = d => {
-    const cls = `${d.today ? 'today' : ''} ${d.offset === shown ? 'shown' : ''}`;
-    return d.count ? `<button class="${cls}" data-act="showDay" data-offset="${d.offset}" aria-label="${d.label}, ${d.count} workout${d.count > 1 ? 's' : ''}">${d.number}</button>` : `<span class="${cls}">${d.number}</span>`;
-  };
-  return `<section class="block"><div class="period"><button class="icon" data-act="prevMonth" aria-label="Previous month" ${g.start <= Math.min(now, ...state.workouts.map(w => w.startedAt)) ? 'disabled' : ''}>‹</button>
-      <h2>${g.label}</h2><button class="icon" data-act="nextMonth" aria-label="Next month" ${state.calendar === 0 ? 'disabled' : ''}>›</button></div>
-    <div class="days">${g.weekdays.map(n => `<small aria-hidden="true">${n}</small>`).join('')}${'<i></i>'.repeat(g.blanks)}${g.days.map(cell).join('')}</div>
-    <p>${trained ? `Trained on ${trained} day${trained > 1 ? 's' : ''}. Tap one to see its stats.` : 'No workouts this month.'}</p></section>`;
-}
-
 const recapLink = () => (state.workouts.length ? `<a class="poster link" href="#/recap/${new Date().getFullYear()}"><strong>${new Date().getFullYear()} recap</strong><span>See your year so far</span></a>` : '');
 
-export const profileView = () => `${details()}${weeklyGoal()}${calendar()}${goalsSection()}${weightSection()}${badgesSection()}${recapLink()}${statsView()}`;
+export const profileView = () => `${details()}${weeklyGoal()}${goalsSection()}${weightSection()}${badgesSection()}${recapLink()}${statsView()}`;
 
 export function profileForm() {
   const p = state.settings.profile, lb = state.settings.unit === 'lb', weight = latestWeight(), inches = p.height ? Math.round(p.height / IN) : null;

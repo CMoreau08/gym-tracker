@@ -6,7 +6,7 @@ import { form, setForm, noteForm, goalForm, weightForm } from './forms.js';
 import { dayOf } from './goals.js';
 import { drawCard, drawRecap } from './card.js';
 import { nextFor } from './views/editor.js';
-import { trainingDay } from './period.js';
+import { trainingDay, inRange, range } from './period.js';
 import { MUSCLES } from './exercises.js';
 import { makeBackup, parseBackup } from './backup.js';
 import { startRest, stopRest, adjustRest } from './timer.js';
@@ -302,10 +302,12 @@ export const actions = {
     render();
   },
   prevMonth() { state.calendar--; render(); }, nextMonth() { state.calendar++; render(); },
-  showDay(el) {
-    Object.assign(state.stats, { kind: 'day', offset: Number(el.dataset.offset) });
-    render();
-    document.getElementById('stats').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  /** Open the day's workout. With several that day, go to them in the list below. */
+  openDay(el) {
+    const list = inRange(state.workouts, range('day', Number(el.dataset.offset), Date.now())).sort((a, b) => b.startedAt - a.startedAt);
+    const href = `#/history/${encodeURIComponent(list[0].id)}`;
+    if (list.length === 1) return go(href);
+    [...document.querySelectorAll('a.card')].find(a => a.hash === href).scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   },
   earlier: () => stepStats(-1), later: () => stepStats(1),
 

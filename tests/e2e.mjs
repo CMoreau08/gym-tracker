@@ -285,13 +285,16 @@ try {
     await tap('Edit');
     assert.equal(await d.getByLabel('Inches').inputValue(), '10');
     await tap('Cancel');
-    assert.equal(await page.locator('.days button').count(), 1, 'one day trained');
-    await page.locator('.days button').click();
-    await page.waitForFunction(() => document.querySelector('[name=kind]:checked').value === 'day');
-    await see('Today');
-    assert.equal(await page.getByRole('button', { name: 'Next month' }).isDisabled(), true);
-    assert.equal(await page.evaluate(() => { const y = q => document.querySelector(q).getBoundingClientRect().top; return y('.profile') < y('.days') && y('.days') < y('[name=kind]'); }), true, 'details, calendar, stats');
+    assert.equal(await page.locator('.days').count(), 0, 'the calendar is in History');
     await overflow('profile');
+    await tab('History');
+    await page.locator('.days').waitFor();
+    assert.equal(await page.locator('.days button').count(), 1, 'one day trained');
+    assert.equal(await page.getByRole('button', { name: 'Next month' }).isDisabled(), true);
+    await overflow('history');
+    await page.locator('.days button').click(); // two workouts that day: go to them in the list
+    await page.waitForFunction(() => scrollY > 0);
+    await cards(2);
   });
 
   await step('star exercises, and see suggested ones first', async () => {
@@ -355,6 +358,13 @@ try {
     await pick('Week starts on', 'Sunday');
     await overflow('settings');
     await shot('settings');
+    await page.evaluate(async () => { // the last tap has to reach the disk, or reloading cuts it off
+      const db = indexedDB.open((await indexedDB.databases())[0].name);
+      await new Promise(r => { db.onsuccess = r; });
+      const saved = () => new Promise(r => { const q = db.result.transaction('settings').objectStore('settings').get('settings'); q.onsuccess = () => r(q.result?.weekStart === 0); });
+      for (let i = 0; !await saved(); i++) { if (i > 100) throw new Error('week start never saved'); await new Promise(r => setTimeout(r, 20)); }
+      db.result.close();
+    });
     // The look has to be right in the very first paint, before any data is read.
     await page.route('**/js/app.js', r => r.abort());
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -364,7 +374,8 @@ try {
     await page.reload();
     await page.locator('main h1').waitFor();
     assert.deepEqual(await page.locator('main :checked').evaluateAll(els => els.map(e => e.value).filter(v => ['dark', 'green', 'bell', 'off', '5', '0'].includes(v)).sort()), ['0', '5', 'bell', 'dark', 'green', 'off']);
-    await tab('Profile');
+    await tab('History');
+    await page.locator('.days').waitFor();
     assert.equal(await page.locator('.days small').first().innerText(), 'S');
     await tab('Workout');
     await tap('Start empty workout');
@@ -629,6 +640,18 @@ try {
     const art = (await readdir(new URL('../body', import.meta.url))).filter(f => f.endsWith('.webp')).map(f => `body/${f}`);
     assert.equal(art.length, 8);
     for (const f of [...art, ...files.map(x => `js/${x}`), 'styles.css', 'manifest.webmanifest']) assert.ok(sw.includes(`'${f}'`), `${f} missing from sw.js`);
+  });
+
+  await step('a day with one workout opens it', async () => {
+    await tab('History');
+    await page.locator('.card').first().waitFor();
+    while (await page.locator('.card').count() > 1) {
+      const n = await page.locator('.card').count();
+      await open(); await tap('Delete'); await page.locator('dialog').getByRole('button', { name: 'Delete' }).click();
+      await cards(n - 1);
+    }
+    await page.locator('.days button').click();
+    await page.getByRole('button', { name: 'Repeat', exact: true }).waitFor();
   });
 
   await step('works offline', async () => {

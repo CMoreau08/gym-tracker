@@ -177,7 +177,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 .days { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; row-gap: 4px; font-variant-numeric: tabular-nums; }
 .days small { color: var(--dim); } .days span, .days button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
 .days span { color: var(--dim); } .days button { background: var(--link); color: var(--bg); font-weight: 700; }
-.days .today { box-shadow: inset 0 0 0 2px var(--dim); } .days button.today, .days button.shown { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--link); }
+.days .today { box-shadow: inset 0 0 0 2px var(--dim); } .days button.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--link); }
 .period { display: flex; align-items: center; justify-content: space-between; margin: 8px 0; }
 .period .icon { font-size: 1.75rem; } .icon:disabled { opacity: .25; cursor: default; }
 .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; margin: 16px 0; }

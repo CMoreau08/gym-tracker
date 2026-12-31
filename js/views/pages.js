@@ -4,7 +4,7 @@ import { MUSCLES, search } from '../exercises.js';
 import { records, prKeys, series, volume, mostUsed, exerciseTotals } from '../stats.js';
 import { convertDist, distUnitFor, e1rm } from '../units.js';
 import { counts, isCardio, labels, supersetOf } from '../sets.js';
-import { cardioTotals } from '../period.js';
+import { cardioTotals, monthGrid } from '../period.js';
 import { top } from './top.js';
 import { goalCard } from './progress.js';
 import { RIR, nextFor } from './editor.js';
@@ -36,11 +36,23 @@ export function homeView() {
       || '<p class="empty">Save the workouts you do often as routines, and start them with one tap.</p>'}`;
 }
 
+function calendar() {
+  const now = Date.now(), g = monthGrid(state.workouts, state.calendar, now), trained = g.days.filter(d => d.count).length;
+  const cell = d => {
+    const cls = d.today ? 'today' : '';
+    return d.count ? `<button class="${cls}" data-act="openDay" data-offset="${d.offset}" aria-label="${d.label}, ${d.count} workout${d.count > 1 ? 's' : ''}">${d.number}</button>` : `<span class="${cls}">${d.number}</span>`;
+  };
+  return `<section class="block"><div class="period"><button class="icon" data-act="prevMonth" aria-label="Previous month" ${g.start <= Math.min(now, ...state.workouts.map(w => w.startedAt)) ? 'disabled' : ''}>‹</button>
+      <h2>${g.label}</h2><button class="icon" data-act="nextMonth" aria-label="Next month" ${state.calendar === 0 ? 'disabled' : ''}>›</button></div>
+    <div class="days">${g.weekdays.map(n => `<small aria-hidden="true">${n}</small>`).join('')}${'<i></i>'.repeat(g.blanks)}${g.days.map(cell).join('')}</div>
+    <p>${trained ? `Trained on ${trained} day${trained > 1 ? 's' : ''}. Tap one to see its workout.` : 'No workouts this month.'}</p></section>`;
+}
+
 export function historyView() {
   const prs = prKeys(state.workouts), { unit } = state.settings;
   let month = '';
   const chart = state.workouts.some(w => volume(w, unit)) ? '<section class="block"><h2>Volume per workout</h2><div id="bars"></div></section>' : '';
-  return `${top('History')}${chart}${newest(state.workouts).map(w => {
+  return `${top('History')}${state.workouts.length ? calendar() : ''}${chart}${newest(state.workouts).map(w => {
     const m = new Date(w.startedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     const heading = m === month ? '' : `<h2 class="month">${m}</h2>`;
     month = m;
