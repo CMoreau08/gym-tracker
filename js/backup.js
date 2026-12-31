@@ -23,7 +23,8 @@ export function parseBackup(text) {
   if (d?.app !== APP) throw new Error("That file isn't a gym tracker backup.");
   if (d.version !== 1) throw new Error('That backup was made by a newer version of this app.');
   if (!all(d.workouts, isWorkout) || !all(d.routines, isRoutine) || !all(d.exercises, isExercise)
-    || !unit(d.settings?.unit) || !num(d.settings?.rest))
+    || !unit(d.settings?.unit) || !num(d.settings?.rest)
+    || ![undefined, 'male', 'female'].includes(d.settings.figure))
     throw new Error('That backup is damaged, so nothing was imported.');
   const { workouts, routines, exercises, settings } = d;
   return { workouts, routines, exercises, settings };

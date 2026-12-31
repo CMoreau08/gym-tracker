@@ -50,12 +50,14 @@ export const destroy = (store, id) => guard(async () => {
   await db.remove(store, id);
   state[store] = state[store].filter(x => x.id !== id);
 });
-export const saveSettings = change => guard(async () => {
-  const next = { ...state.settings, ...change };
-  await db.put('settings', next);
-  state.settings = next;
-});
+/** Settings change in memory first, so two quick changes build on each other instead of the later undoing the earlier. */
+export async function saveSettings(change) {
+  const before = state.settings;
+  state.settings = { ...before, ...change };
+  if (!await guard(() => db.put('settings', state.settings))) state.settings = before;
+}
 export const importAll = data => guard(async () => {
   await db.replaceAll(data);
   Object.assign(state, structuredClone(data));
+  state.settings = { ...db.DEFAULTS, ...state.settings };
 });

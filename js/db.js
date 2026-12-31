@@ -1,6 +1,6 @@
 // IndexedDB: workouts, routines and custom exercises by id, plus one settings record.
 const STORES = ['workouts', 'routines', 'exercises', 'settings'];
-export const DEFAULTS = { unit: 'lb', rest: 90 };
+export const DEFAULTS = { unit: 'lb', rest: 90, figure: 'male' };
 let dbPromise;
 
 const open = () => dbPromise ??= new Promise((resolve, reject) => {

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { volume, previousLike } from '../js/stats.js';
 import { BUILTIN } from '../js/exercises.js';
+import { bodyMap } from '../js/body.js';
+import { makeBackup, parseBackup } from '../js/backup.js';
 import { REGIONS, musclesFor, muscleLevels, hasRule } from '../js/muscles.js';
 
 const S = (weight, reps, unit = 'lb', done = true) => ({ weight, reps, unit, done });
@@ -58,4 +60,22 @@ test('levels are relative to the hardest-worked muscle, and helping muscles coun
   assert.deepEqual(lv(['b', 1]), { chest: 3, triceps: 2, shoulders: 2 });
   assert.deepEqual(lv(['b', 4], ['r', 2], ['c', 1]), { chest: 3, triceps: 2, shoulders: 3, biceps: 1, forearms: 1 });
   assert.deepEqual(lv(['b', 1, false]), {});
+});
+
+test('both figures can light every muscle, and use their own drawings', () => {
+  for (const figure of ['male', 'female']) {
+    for (const m of Object.keys(REGIONS)) assert.match(bodyMap({ [m]: 3 }, { figure }), /<g class="m lv3">/, `${figure} ${m}`);
+    assert.ok(bodyMap({}, { figure }).includes(`body/${figure}-front-light.webp`));
+    assert.doesNotMatch(bodyMap({}, { figure }), /class="m |NaN/);
+  }
+  assert.ok(bodyMap({}).includes('body/male-front'), 'male unless chosen');
+});
+
+test('backups keep the figure, and older ones without it still import', () => {
+  const data = { workouts: [], routines: [], exercises: [], settings: { unit: 'lb', rest: 90, figure: 'female' } };
+  assert.equal(parseBackup(makeBackup(data)).settings.figure, 'female');
+  delete data.settings.figure;
+  assert.doesNotThrow(() => parseBackup(makeBackup(data)));
+  data.settings.figure = 'x';
+  assert.throws(() => parseBackup(makeBackup(data)), /backup/i);
 });

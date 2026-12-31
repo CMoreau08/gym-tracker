@@ -182,8 +182,19 @@ try {
     await see('145 lb × 8');
     await overflow('exercise');
     await tab('Settings');
-    await page.getByRole('radio', { name: 'kg' }).check({ force: true });
+    await page.locator('[value=kg]').waitFor({ state: 'attached' });
+    // Both in the same instant: neither may undo the other, now or after a reload.
+    await page.evaluate(() => { document.querySelector('[value=kg]').click(); document.querySelector('[value=female]').click(); });
+    await page.waitForTimeout(100);
+    await page.reload();
+    await page.locator('[value=kg]').waitFor({ state: 'attached' });
+    assert.deepEqual(await page.locator('.segment :checked').evaluateAll(els => els.map(e => e.value)), ['kg', 'female']);
     await shot('settings');
+    await open();
+    await page.locator('.body image[href*="female-back"]').first().waitFor({ state: 'attached' });
+    assert.equal(await page.evaluate(async () => (await Promise.all([...document.querySelectorAll('.body image')].map(i => fetch(i.getAttribute('href')).then(r => r.ok)))).every(Boolean)), true, 'drawings load');
+    await page.reload();
+    await page.locator('.body image[href*="female-back"]').first().waitFor({ state: 'attached' });
     await tab('History');
     await see('65.8 kg × 8');
     await see(/kg volume/);
@@ -229,7 +240,9 @@ try {
   await step('every shipped file is cached for offline use', async () => {
     const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
     const files = (await readdir(new URL('../js', import.meta.url), { recursive: true })).filter(f => f.endsWith('.js'));
-    for (const f of [...files.map(x => `js/${x}`), 'styles.css', 'manifest.webmanifest']) assert.ok(sw.includes(`'${f}'`), `${f} missing from sw.js`);
+    const art = (await readdir(new URL('../body', import.meta.url))).filter(f => f.endsWith('.webp')).map(f => `body/${f}`);
+    assert.equal(art.length, 8);
+    for (const f of [...art, ...files.map(x => `js/${x}`), 'styles.css', 'manifest.webmanifest']) assert.ok(sw.includes(`'${f}'`), `${f} missing from sw.js`);
   });
 
   await step('works offline', async () => {

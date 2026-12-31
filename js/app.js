@@ -101,7 +101,7 @@ main.addEventListener('input', e => {
 });
 main.addEventListener('focusin', e => { if (e.target.matches('.set input')) e.target.select(); });
 main.addEventListener('change', async e => {
-  if (e.target.name === 'unit') { await saveSettings({ unit: e.target.value }); render(); }
+  if (['unit', 'figure'].includes(e.target.name)) await saveSettings({ [e.target.name]: e.target.value });
   if (e.target.name === 'rest') await saveSettings({ rest: Number(e.target.value) });
   if (e.target.id === 'file' && e.target.files[0]) { const [f] = e.target.files; e.target.value = ''; await importFile(f); }
 });

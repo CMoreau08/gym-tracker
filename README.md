@@ -11,3 +11,5 @@ When you change a file, also change `VERSION` in `sw.js`, or phones keep the old
 
 To install: open the address in Safari (Share > Add to Home Screen) or Chrome (menu > Add to Home screen).
 Install before logging, because on iPhone the home-screen app keeps its data separate from Safari.
+
+The body drawings in `body/` come from js-rich-body-highlighter (MIT licence, see `body/LICENSE.txt`).

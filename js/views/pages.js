@@ -52,7 +52,7 @@ export function workoutView(id) {
     <div class="row"><button class="btn primary" data-act="repeat">Repeat</button><button class="btn" data-act="edit">Edit</button></div>
     ${w.exercises.map((e, i) => `<section class="block"><h2><a href="#/exercise/${esc(encodeURIComponent(e.exerciseId))}">${esc(exercise(e.exerciseId).name)}</a></h2>
       <ol class="sets">${e.sets.map((s, j) => `<li><span>${fmtSet(s, unit)}</span>${prs.has(`${w.id}:${i}:${j}`) ? PR : ''}</li>`).join('')}</ol></section>`).join('')}
-    <section class="block"><h2>Muscles worked</h2>${bodyMap(muscleLevels(w, exercise))}</section>
+    <section class="block"><h2>Muscles worked</h2>${bodyMap(muscleLevels(w, exercise), { figure: state.settings.figure })}</section>
     <button class="btn wide" data-act="saveRoutine">Save as routine</button>
     <button class="btn danger wide" data-act="deleteWorkout">Delete</button></div>`;
 }
@@ -88,10 +88,12 @@ export function exerciseView(id) {
 }
 
 export function settingsView(lastExport) {
-  const { unit, rest } = state.settings, n = state.workouts.length;
+  const { unit, rest, figure } = state.settings, n = state.workouts.length;
+  const choice = (name, options, current) => `<div class="segment">${options.map(([value, label]) =>
+    `<label><input type="radio" name="${name}" value="${value}" ${value === current ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
   return `<h1>Settings</h1>
-    <section class="block"><h2>Units</h2><div class="segment">${['lb', 'kg'].map(u =>
-      `<label><input type="radio" name="unit" value="${u}" ${u === unit ? 'checked' : ''}><span>${u}</span></label>`).join('')}</div></section>
+    <section class="block"><h2>Units</h2>${choice('unit', [['lb', 'lb'], ['kg', 'kg']], unit)}</section>
+    <section class="block"><h2>Body diagram</h2>${choice('figure', [['male', 'Male'], ['female', 'Female']], figure)}</section>
     <section class="block"><label class="section"><h2>Rest timer</h2><select name="rest">${[...new Set([30, 45, 60, 90, 120, 150, 180, 240, 300, rest])].sort((a, b) => a - b).map(s =>
       `<option value="${s}" ${s === rest ? 'selected' : ''}>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</option>`).join('')}</select></label></section>
     <section class="block"><h2>Backup</h2>
