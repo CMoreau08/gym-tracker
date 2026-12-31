@@ -548,9 +548,9 @@ try {
       await page.locator('.goal').waitFor();
       await page.getByRole('link', { name: `‹ ${t}` }).click();
       await page.locator('main h1', { hasText: t }).waitFor();
-      await overflow(`${t} band`);
+      await overflow(`${t} heading`);
     }
-    const [bar, band] = await page.evaluate(() => [document.querySelector('meta[name=theme-color]').content, getComputedStyle(document.querySelector('.top')).backgroundColor]);
+    const [bar, band] = await page.evaluate(() => [document.querySelector('meta[name=theme-color]').content, getComputedStyle(document.body).backgroundColor]);
     assert.equal(band, `rgb(${[1, 3, 5].map(i => parseInt(bar.slice(i, i + 2), 16)).join(', ')})`, 'status bar matches');
   });
 

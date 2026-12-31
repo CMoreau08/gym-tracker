@@ -65,16 +65,14 @@ label input, label select { margin-top: 4px; color: var(--text); font-size: 1rem
 form label { margin-top: 12px; }
 .clock, .set, .stats dd { font-variant-numeric: tabular-nums; }
 
-/* The band is white on the accent in both themes. The shadow carries it to the edges of a wide screen. */
-.top { background: var(--brand); color: #fff; margin: 0 -16px 16px; padding: calc(12px + env(safe-area-inset-top)) 16px 16px; box-shadow: 0 0 0 100vmax var(--brand); clip-path: inset(0 -100vmax); }
+.top { margin: 0 -16px; padding: calc(16px + env(safe-area-inset-top)) 16px 12px; }
 main:has(.top) { padding-top: 0; }
-.top h1 { margin: 0; font-size: 1.75rem; min-width: 0; } .top .line { display: flex; align-items: center; gap: 12px; min-height: 44px; } .top .line h1 { flex: 1; }
-.top p, .top .back, .top .icon, .top .btn.quiet, .top .stats dt, .top #volume { color: #fff; } .top .stats { margin: 12px 0 0; }
-.top .btn { flex: none; } .top .btn.primary { background: #fff; color: var(--brand); } .top :focus-visible { outline-color: #fff; } .top .star[aria-pressed=true] { color: #fff; }
-.avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--brand); font-size: 1.125rem; font-weight: 700; }
+.top h1 { margin: 0; font-size: 2rem; min-width: 0; color: var(--link); } .top .line { display: flex; align-items: center; gap: 12px; min-height: 44px; } .top .line h1 { flex: 1; }
+.top .stats { margin: 12px 0 0; } .top .btn { flex: none; } .top .poster strong { color: var(--link); }
+.avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--link); color: var(--bg); font-size: 1.125rem; font-weight: 700; }
 .avatar svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 @media (max-width: 350px) { .top h1 { font-size: 1.375rem; } .top .line { gap: 8px; } }
-.topbar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; }
+.topbar { position: sticky; top: 0; z-index: 1; background: var(--bg); display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; }
 .live { display: grid; line-height: 1.25; } #elapsed { font-size: 1.125rem; font-weight: 600; } #volume { color: var(--dim); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .title { font-size: 1.5rem; font-weight: 700; background: none; padding-inline: 0; }
 .fields label:last-child { flex: 0 0 90px; } .fields label { flex: 1; min-width: 0; }

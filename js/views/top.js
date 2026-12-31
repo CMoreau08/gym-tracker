@@ -1,4 +1,4 @@
-// The coloured band across the top of every screen.
+// The heading at the top of every screen.
 import { state } from '../state.js';
 import { esc } from '../ui.js';
 

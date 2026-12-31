@@ -7,7 +7,7 @@
   const apply = () => {
     const theme = ['light', 'dark'].includes(look.theme) ? look.theme : dark.matches ? 'dark' : 'light';
     Object.assign(document.documentElement.dataset, { theme, accent: look.accent ?? 'blue' });
-    document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(); // matches the band
+    document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#000000' : '#ffffff';
   };
   dark.addEventListener('change', apply);
   window.setLook = ({ theme, accent }) => {
