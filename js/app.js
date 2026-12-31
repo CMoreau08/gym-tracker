@@ -6,15 +6,15 @@ import { profileView } from './views/profile.js';
 import { badgesView, drawWeight } from './views/progress.js';
 import { recapView } from './views/recap.js';
 import { filled, parseTime } from './sets.js';
-import { drawStats } from './views/stats.js';
+import { drawStats, statsPage } from './views/stats.js';
 import { reviewView } from './views/review.js';
 import { parseNum, distUnitFor } from './units.js';
 import { series, volume } from './stats.js';
-import { drawChart, drawBars } from './chart.js';
+import { drawChart } from './chart.js';
 import { getRest, remaining, stopRest, chime, play, keepAwake } from './timer.js';
 import { setWeekStart } from './period.js';
 import { startUpdates, applyUpdate } from './update.js';
-import { fmtClock, fmtDate, fmtVolume } from './ui.js';
+import { fmtClock, fmtVolume } from './ui.js';
 
 export const LAST_EXPORT = 'gym.lastExport';
 const main = document.querySelector('main'), bar = document.getElementById('bar');
@@ -30,7 +30,7 @@ export function render() {
   setWeekStart(state.settings.weekStart);
   if (m && !state[m]) return location.replace('#/workout');
   if (['workout', 'history', 'exercises', 'settings'].includes(view)) state.from = view;
-  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: profileView, badges: badgesView, recap: () => recapView(id), exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
+  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: statsPage, badges: badgesView, recap: () => recapView(id), exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
   paintStatusBar();
   const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises', stats: 'profile', badges: 'profile', recap: 'profile' }[view] ?? view;
@@ -40,12 +40,6 @@ export function render() {
   if (chart) {
     const s = series(state.workouts, id, state.settings.unit);
     drawChart(chart, s.points, { e1rm: state.settings.unit, reps: 'reps', distance: distUnitFor(state.settings.unit), time: 'min' }[s.metric]);
-  }
-  const bars = document.getElementById('bars');
-  if (bars) {
-    const { unit } = state.settings;
-    const recent = [...state.workouts].sort((a, b) => a.startedAt - b.startedAt).map(w => ({ label: `${w.name}, ${fmtDate(w.startedAt)}`, value: volume(w, unit) })).filter(p => p.value).slice(-12);
-    drawBars(bars, recent, n => fmtVolume(n, unit));
   }
   drawStats();
   drawWeight();

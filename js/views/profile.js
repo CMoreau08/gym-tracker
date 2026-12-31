@@ -1,10 +1,9 @@
-// The profile, opened from the top corner of any tab: your details, goals and progress, then the stats.
+// The profile, opened from the top corner of any tab: your details, goals and progress, with links to the stats, badges and recap.
 import { state } from '../state.js';
 import { esc, fmtHeight } from '../ui.js';
 import { convert } from '../units.js';
-import { ageOn, range, inRange, timeSince } from '../period.js';
+import { ageOn, streaks, range, inRange, timeSince } from '../period.js';
 import { top } from './top.js';
-import { statsView } from './stats.js';
 import { goalsSection, weightSection, badgesSection } from './progress.js';
 
 const IN = 2.54;
@@ -35,9 +34,16 @@ function weeklyGoal() {
       <p>${done >= goal ? 'Goal reached: ' : ''}${done} of ${goal} workout${goal > 1 ? 's' : ''} this week.${done < goal ? ` ${goal - done} to go.` : ''}</p>` : '<p>Pick how many workouts you want to do each week.</p>'}</section>`;
 }
 
+/** A taste of the stats, which have their own page. */
+function statsLink() {
+  const n = state.workouts.length, weeks = streaks(state.workouts, Date.now(), state.settings.goal ?? 1).weeksNow;
+  return `<section class="block"><div class="section"><h2>Stats</h2><a class="btn quiet" href="#/stats">See stats</a></div>
+    <p>${n ? `${n.toLocaleString()} workout${n === 1 ? '' : 's'}${weeks ? `, ${weeks} week streak` : ''}` : 'Finish a workout and your stats start here.'}</p></section>`;
+}
+
 const recapLink = () => (state.workouts.length ? `<a class="poster link" href="#/recap/${new Date().getFullYear()}"><strong>${new Date().getFullYear()} recap</strong><span>See your year so far</span></a>` : '');
 
-export const profileView = () => `${details()}${weeklyGoal()}${goalsSection()}${weightSection()}${badgesSection()}${recapLink()}${statsView()}`;
+export const profileView = () => `${details()}${weeklyGoal()}${statsLink()}${goalsSection()}${weightSection()}${badgesSection()}${recapLink()}`;
 
 export function profileForm() {
   const p = state.settings.profile, lb = state.settings.unit === 'lb', weight = latestWeight(), inches = p.height ? Math.round(p.height / IN) : null;

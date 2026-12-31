@@ -6,6 +6,7 @@ import { toKg } from '../units.js';
 import { range, buckets, inRange, totals, streaks, compareTo, trainingDay, weekdayIndex, cardioTotals } from '../period.js';
 import { REGIONS, GROUP_NAMES, muscleLoad, levelsOf, groupSets } from '../muscles.js';
 import { bodyMap } from '../body.js';
+import { top as heading } from './top.js';
 import { drawBars } from '../chart.js';
 
 const KINDS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['life', 'Lifetime']];
@@ -36,12 +37,10 @@ function radar(groups) {
     }).join('')}</svg>`;
 }
 
-function ranking(load) {
-  const rows = Object.entries(load).sort((a, b) => b[1] - a[1]), rest = Object.keys(REGIONS).filter(m => !load[m]);
-  return `<ol class="ranking">${rows.map(([m, n]) => `<li><span>${REGIONS[m]}</span><i style="--w:${(n / rows[0][1]) * 100}%"></i><b>${n}</b></li>`).join('')}</ol>
-    <p>Muscles that only help on a set count as half.</p>
-    ${rest.length ? `<p>Not trained: ${rest.map(m => REGIONS[m].toLowerCase()).join(', ')}.</p>` : ''}`;
-}
+const untrained = load => {
+  const rest = Object.keys(REGIONS).filter(m => !load[m]).map(m => REGIONS[m].toLowerCase());
+  return rest.length ? `<p>Not trained: ${rest.join(', ')}.</p>` : '';
+};
 
 /** One square per day of the year, a column per week. */
 function calendar(r, workouts, unit) {
@@ -75,7 +74,7 @@ function favourites(workouts) {
     `<li><a href="#/exercise/${esc(encodeURIComponent(id))}">${esc(exercise(id).name)}</a><b>${plural(n, exercise(id).muscle === 'Cardio' ? 'time' : 'set')}</b></li>`).join('')}</ul>`;
 }
 
-export function statsView() {
+export function statsPage() {
   const { kind, offset, now, r, workouts } = current(), { unit, figure, goal } = state.settings;
   const first = Math.min(...state.workouts.map(w => w.startedAt)), run = streaks(state.workouts, now, goal ?? 1);
   // For a day, compare with the last day trained rather than the day before, which is often a rest day.
@@ -85,7 +84,7 @@ export function statsView() {
   const prs = [...prKeys(state.workouts)], records = list => { const ids = new Set(list.map(w => w.id)); return prs.filter(k => ids.has(k.split(':').slice(0, -2).join(':'))).length; };
   const tile = (label, value, then) => `<div><dt>${label}</dt><dd>${value}</dd>${was?.workouts ? `<small>${kind === 'day' ? 'Last time' : `${kind[0].toUpperCase() + kind.slice(1)} before`}: ${then}</small>` : ''}</div>`;
   const load = muscleLoad(workouts, exercise), moved = cardioTotals(workouts, unit);
-  return `<h2 class="big" id="stats">Stats</h2>
+  return `${heading('Stats', { back: ['#/profile', 'Profile'] })}
     <div class="segment five">${KINDS.map(([k, label]) => `<label><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>
     ${kind === 'life' ? '' : `<div class="period"><button class="icon" data-act="earlier" aria-label="Earlier" ${(kind === 'day' ? prevOffset === null : r.start <= first && offset < 0) ? 'disabled' : ''}>‹</button>
       <h2>${r.label}</h2><button class="icon" data-act="later" aria-label="Later" ${offset === 0 ? 'disabled' : ''}>›</button></div>`}
@@ -107,8 +106,7 @@ export function statsView() {
     ${kind === 'year' ? `<section class="block"><h2>Training days</h2>${calendar(r, workouts, unit)}</section>` : ''}
     ${moved.sessions ? `<section class="block"><h2>Cardio</h2><dl class="stats"><div><dt>Sessions</dt><dd>${moved.sessions}</dd></div><div><dt>Time</dt><dd>${fmtLength(moved.time * 1000)}</dd></div>${moved.distance ? `<div><dt>Distance</dt><dd>${fmtDist(moved.distance, unit)}</dd></div>` : ''}</dl></section>` : ''}
     <section class="block"><h2>Muscle balance</h2>${radar(groupSets(workouts, exercise))}</section>
-    <section class="block"><h2>Muscle heat map</h2>${bodyMap(levelsOf(load), { figure })}</section>
-    ${Object.keys(load).length ? `<section class="block"><h2>Sets per muscle</h2>${ranking(load)}</section>` : ''}
+    <section class="block"><h2>Muscle heat map</h2>${bodyMap(levelsOf(load), { figure })}${untrained(load)}</section>
     ${kind === 'day' ? `<section class="block"><h2>${workouts.length > 1 ? 'Workouts' : 'Workout'}</h2><ul class="sets">${workouts.map(w => `<li><a href="#/history/${esc(encodeURIComponent(w.id))}">${esc(w.name)}</a><b>${fmtLength(w.endedAt - w.startedAt)}</b></li>`).join('')}</ul></section>` : ''}
     ${workouts.length > 1 || t.volume ? `<section class="block"><h2>Highlights</h2>${highlights(workouts, unit)}</section>` : ''}
     <section class="block"><h2>Most used exercises</h2>${favourites(workouts)}</section>` : ''}`;

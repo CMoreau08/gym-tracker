@@ -15,10 +15,10 @@ export function nextFor(id) {
 /** Shown until its weight is on the sets still to do, or there are none left. */
 function advice(ex) {
   const s = state.settings.suggest && nextFor(ex.exerciseId), left = ex.sets.filter(x => !x.done && !x.type);
-  if (!s || !left.length) return '';
-  const { unit } = state.settings, set = s.weight !== null && s.kind !== 'stay';
+  if (!s || s.kind === 'stay' || !left.length) return ''; // no change needs no line
+  const { unit } = state.settings, set = s.weight !== null;
   if (set && left.every(x => x.weight !== null && Math.abs(convert(x.weight, x.unit, unit) - s.weight) < 0.1)) return '';
-  return `<div class="advice ${s.kind}"><p><b>${{ up: '↑ ', down: '↓ ', stay: '' }[s.kind]}${s.title}</b>${s.why ? ` ${s.why}` : ''}</p>${set ? '<button class="btn" data-act="useSuggestion">Use</button>' : ''}</div>`;
+  return `<div class="advice ${s.kind}"><p><b>${{ up: '↑ ', down: '↓ ' }[s.kind]}${s.title}</b>${s.why ? ` ${s.why}` : ''}</p>${set ? '<button class="btn" data-act="useSuggestion">Use</button>' : ''}</div>`;
 }
 
 export const RIR = [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4+']];

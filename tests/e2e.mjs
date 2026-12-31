@@ -206,6 +206,7 @@ try {
     assert.deepEqual(await page.locator('[name=unit]:checked, [name=figure]:checked').evaluateAll(els => els.map(e => e.value).sort()), ['female', 'kg']);
     await shot('settings');
     await open();
+    await tap('View summary');
     await page.locator('.body image[href*="female-back"]').first().waitFor({ state: 'attached' });
     assert.equal(await page.evaluate(async () => (await Promise.all([...document.querySelectorAll('.body image')].map(i => fetch(i.getAttribute('href')).then(r => r.ok)))).every(Boolean)), true, 'drawings load');
     await page.reload();
@@ -213,10 +214,6 @@ try {
     await tab('History');
     await see('65.8 kg × 8');
     await see(/kg volume/);
-    await page.locator('.bars .bar').first().waitFor();
-    assert.equal(await page.locator('.bars .bar').count(), 2);
-    await page.locator('.bars .hit').first().click();
-    await see('490 kg');
     await shot('history');
     await tab('Settings');
     await choose(page.getByRole('radio', { name: 'lb' }));
@@ -226,6 +223,9 @@ try {
 
   await step('stats', async () => {
     await tab('Profile');
+    await see('2 workouts, 1 week streak');
+    assert.equal(await page.locator('.totals').count(), 0, 'stats have their own page');
+    await page.getByRole('link', { name: 'See stats' }).click();
     await see('This week');
     const tile = async name => (await page.locator('.totals div', { has: page.getByText(name, { exact: true }) }).locator('dd').innerText()).trim();
     assert.equal(await tile('Workouts'), '2');
@@ -235,6 +235,7 @@ try {
     assert.equal(await page.locator('.radar text').count(), 12);
     assert.equal(await page.locator('.body .m.lv3').count() > 0, true);
     await see('Bench Press (Barbell)');
+    await see(/^Not trained: /);
     await overflow('stats');
     await page.getByLabel('Chart').selectOption('reps');
     await see(/^22 reps$/);
@@ -333,7 +334,10 @@ try {
     await tab('Profile');
     await page.getByLabel('Weekly goal').selectOption('2');
     await see('Goal reached: 2 of 2 workouts this week.');
+    await page.getByRole('link', { name: 'See stats' }).click();
     await see('A week counts when you reach your goal of 2 workouts.');
+    await page.getByRole('link', { name: '‹ Profile' }).click();
+    await page.locator('.goal').waitFor();
     await page.getByLabel('Weekly goal').selectOption('4');
     await see('2 of 4 workouts this week. 2 to go.');
     assert.equal(await page.locator('.goal i.on').count(), 2);
@@ -506,6 +510,12 @@ try {
     await check(1);
     await page.locator('.rir').waitFor();
     await shot('rir');
+    await tap('Discard workout'); await d.getByRole('button', { name: 'Discard' }).click();
+    await tab('Workout');
+    await tap('Start empty workout'); // last time was 10 reps, inside the range, so there is nothing to change
+    await add('triceps pushdown');
+    await page.locator('[data-set]').first().waitFor();
+    assert.equal(await page.locator('.advice').count(), 0, 'staying put says nothing');
     await tap('Discard workout'); await d.getByRole('button', { name: 'Discard' }).click();
     await tab('Settings');
     const pick = (group, name) => choose(page.getByRole('group', { name: group }).getByRole('radio', { name, exact: true }));

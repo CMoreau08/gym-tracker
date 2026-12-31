@@ -9,8 +9,6 @@ import { top } from './top.js';
 import { goalCard } from './progress.js';
 import { RIR, nextFor } from './editor.js';
 import { STYLES } from '../suggest.js';
-import { muscleLevels } from '../muscles.js';
-import { bodyMap } from '../body.js';
 
 const newest = list => [...list].sort((a, b) => b.startedAt - a.startedAt);
 const better = (b, a) => (isCardio(a) ? (b.distance ?? 0) - (a.distance ?? 0) || (b.time ?? 0) - (a.time ?? 0) : e1rm(b) - e1rm(a) || (!e1rm(a) && (b.reps ?? 0) - (a.reps ?? 0))) > 0;
@@ -51,8 +49,7 @@ function calendar() {
 export function historyView() {
   const prs = prKeys(state.workouts), { unit } = state.settings;
   let month = '';
-  const chart = state.workouts.some(w => volume(w, unit)) ? '<section class="block"><h2>Volume per workout</h2><div id="bars"></div></section>' : '';
-  return `${top('History')}${state.workouts.length ? calendar() : ''}${chart}${newest(state.workouts).map(w => {
+  return `${top('History')}${state.workouts.length ? calendar() : ''}${newest(state.workouts).map(w => {
     const m = new Date(w.startedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     const heading = m === month ? '' : `<h2 class="month">${m}</h2>`;
     month = m;
@@ -73,7 +70,6 @@ export function workoutView(id) {
     ${w.exercises.map((e, i) => `<section class="block">${supersetOf(w.exercises, i) ? `<small class="tag">Superset ${supersetOf(w.exercises, i).letter}</small>` : ''}<h2><a href="#/exercise/${esc(encodeURIComponent(e.exerciseId))}">${esc(exercise(e.exerciseId).name)}</a></h2>
       <ol class="sets">${setLines(e, unit, j => prs.has(`${w.id}:${i}:${j}`))}</ol></section>`).join('')}
     <button class="btn wide" data-act="summary">View summary</button>
-    <section class="block"><h2>Muscles worked</h2>${bodyMap(muscleLevels(w, exercise), { figure: state.settings.figure })}</section>
     <button class="btn wide" data-act="saveRoutine">Save as routine</button>
     <button class="btn danger wide" data-act="deleteWorkout">Delete</button></div>`;
 }
