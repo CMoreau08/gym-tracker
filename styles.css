@@ -70,15 +70,28 @@ main:has(.topbar) { padding-top: 0; }
 .live { display: grid; line-height: 1.25; } #elapsed { font-size: 1.125rem; font-weight: 600; } #volume { color: var(--dim); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .title { font-size: 1.5rem; font-weight: 700; background: none; padding-inline: 0; }
 .fields label:last-child { flex: 0 0 90px; } .fields label { flex: 1; min-width: 0; }
-.set { display: grid; grid-template-columns: 24px minmax(70px, 1.1fr) 1fr 1fr 44px; gap: 8px; align-items: center; padding: 4px 0; text-align: center; }
+.set { display: grid; grid-template-columns: 36px minmax(70px, 1.1fr) 1fr 1fr 44px; gap: 8px; align-items: center; padding: 4px 0; text-align: center; }
 .set.labels { color: var(--dim); font-size: .8125rem; margin-top: 8px; }
-.set .n { font-weight: 600; color: var(--dim); } .set .last { color: var(--dim); font-size: .9375rem; }
+.set .n { min-height: 44px; padding: 0; border-radius: 10px; background: var(--field); font-weight: 600; color: var(--text); } .set.warmup .n, .set.drop .n { color: var(--link); } .set .last { color: var(--dim); font-size: .9375rem; }
 .set input { text-align: center; font-weight: 600; font-size: 1.125rem; padding-inline: 4px; }
 .set input.bad { border-color: var(--danger); }
 .set.done input { background: none; }
 .check { height: 44px; border-radius: 22px; background: var(--field); font-size: 1.125rem; font-weight: 700; color: var(--dim); }
 .check[aria-pressed=true] { background: var(--link); color: var(--bg); }
 .block > .row { margin: 8px 0 -6px; }
+.note { color: var(--dim); font-style: italic; margin: 4px 0; } .set .note { grid-column: 1 / -1; margin: 0; text-align: left; font-size: .9375rem; } small.note { display: block; }
+.sets li small { color: var(--dim); } .tag { color: var(--link); font-weight: 600; } .super { border-left: 3px solid var(--series); padding-left: 12px; margin-left: -15px; } .super.joined { border-bottom: 0; }
+.block > .row .btn { padding-inline: 4px; }
+.liftgoal { margin-top: 12px; } .liftgoal header { display: flex; justify-content: space-between; align-items: center; } .liftgoal header .icon { margin: -6px -8px -6px 0; }
+.liftgoal b { color: var(--text); margin-right: 6px; } .track { height: 10px; border-radius: 5px; background: var(--field); overflow: hidden; margin: 4px 0 6px; } .track i { display: block; height: 100%; width: var(--w); background: var(--series); }
+summary { min-height: 44px; display: flex; align-items: center; color: var(--link); cursor: pointer; } details .sets li { align-items: center; padding: 0; } details .icon { margin-right: -12px; }
+.badges { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; text-align: center; }
+.badge { display: grid; justify-items: center; align-content: start; font-size: .875rem; } .badge small { color: var(--dim); } .badge b { font-weight: 600; line-height: 1.25; }
+.badge i { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 6px; border-radius: 50%; font-style: normal; font-weight: 700; color: var(--dim); background: var(--field); }
+.badge.got i { background: var(--link); color: var(--bg); } .badge svg { width: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cardimg { display: block; width: 100%; max-height: 60dvh; object-fit: contain; border: 1px solid var(--line); border-radius: 10px; }
+a.btn.quiet { display: inline-grid; place-items: center; color: var(--text); }
+textarea { font: inherit; width: 100%; border: 0; border-radius: 10px; background: var(--field); color: var(--text); padding: 10px 12px; margin-top: 4px; font-size: 1rem; }
 .stepper { display: flex; align-items: center; gap: 12px; margin-top: 8px; } .stepper .icon { background: var(--field); }
 
 .card ul, .sets { list-style: none; margin: 8px 0 0; padding: 0; }

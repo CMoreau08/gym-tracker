@@ -10,11 +10,15 @@ const num = x => typeof x === 'number' && Number.isFinite(x) && x >= 0;
 const unit = x => x === 'lb' || x === 'kg';
 const all = (x, ok) => Array.isArray(x) && x.every(i => i && ok(i));
 
-const isSet = s => (s.weight === null || num(s.weight)) && (s.reps === null || num(s.reps)) && unit(s.unit) && typeof s.done === 'boolean';
+const maybe = (x, ok) => x === undefined || ok(x);
+const isDay = x => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x);
+const isSet = s => (s.weight === null || num(s.weight)) && (s.reps === null || num(s.reps)) && unit(s.unit) && typeof s.done === 'boolean'
+  && [undefined, 'warmup', 'drop'].includes(s.type) && maybe(s.note, x => typeof x === 'string')
+  && maybe(s.time, x => x === null || num(x)) && maybe(s.distance, x => x === null || num(x)) && maybe(s.distUnit, x => x === 'mi' || x === 'km');
 const isWorkout = w => str(w.id) && typeof w.name === 'string' && num(w.startedAt) && num(w.endedAt)
-  && all(w.exercises, e => str(e.exerciseId) && all(e.sets, isSet));
+  && all(w.exercises, e => str(e.exerciseId) && maybe(e.superset, str) && all(e.sets, isSet));
 const isRoutine = r => str(r.id) && typeof r.name === 'string'
-  && all(r.exercises, e => str(e.exerciseId) && Number.isInteger(e.sets) && e.sets > 0 && e.sets <= 100);
+  && all(r.exercises, e => str(e.exerciseId) && maybe(e.superset, str) && Number.isInteger(e.sets) && e.sets > 0 && e.sets <= 100);
 const isExercise = e => str(e.id) && str(e.name) && MUSCLES.includes(e.muscle);
 
 const oneOf = (...list) => x => list.includes(x), upTo = max => x => Number.isInteger(x) && x >= 1 && x <= max;
@@ -22,6 +26,9 @@ const oneOf = (...list) => x => list.includes(x), upTo = max => x => Number.isIn
 const OPTIONAL = {
   figure: oneOf('male', 'female'), theme: oneOf('auto', 'light', 'dark'), accent: oneOf('blue', 'teal', 'green', 'orange', 'red', 'pink', 'purple'),
   sound: oneOf('off', 'beep', 'bell', 'horn'), autoRest: oneOf(true, false), sets: upTo(10), weekStart: oneOf(0, 1), goal: x => x === null || upTo(7)(x),
+  notes: x => x !== null && typeof x === 'object' && !Array.isArray(x) && Object.values(x).every(v => typeof v === 'string'),
+  weights: x => all(x, w => isDay(w.day) && num(w.weight) && unit(w.unit)),
+  liftGoals: x => all(x, g => str(g.id) && str(g.exerciseId) && num(g.weight) && g.weight > 0 && unit(g.unit) && Number.isInteger(g.reps) && g.reps > 0 && (g.date === '' || isDay(g.date))),
   starred: x => all(x, str), profile: x => isProfile(x),
 };
 

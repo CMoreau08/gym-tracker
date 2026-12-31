@@ -27,7 +27,7 @@ test('previousLike finds the last earlier workout with the same name', () => {
 });
 
 test('every built-in exercise has muscles chosen for it, all of them drawable', () => {
-  for (const e of BUILTIN) {
+  for (const e of BUILTIN.filter(x => x.muscle !== 'Cardio')) {
     assert.ok(hasRule(e), `no rule for ${e.name}`);
     const { primary, secondary } = musclesFor(e);
     assert.ok(primary.length, e.name);

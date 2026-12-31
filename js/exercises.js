@@ -7,6 +7,7 @@ const LIST = {
   Legs: ['Squat (Barbell)', 'Front Squat (Barbell)', 'Goblet Squat', 'Squat (Smith Machine)', 'Hack Squat (Machine)', 'Leg Press (Machine)', 'Leg Extension (Machine)', 'Lying Leg Curl (Machine)', 'Seated Leg Curl (Machine)', 'Romanian Deadlift (Barbell)', 'Romanian Deadlift (Dumbbell)', 'Lunge (Dumbbell)', 'Walking Lunge', 'Bulgarian Split Squat (Dumbbell)', 'Step Up (Dumbbell)', 'Standing Calf Raise', 'Seated Calf Raise (Machine)', 'Good Morning (Barbell)'],
   Glutes: ['Hip Thrust (Barbell)', 'Hip Thrust (Machine)', 'Glute Bridge', 'Cable Kickback', 'Hip Abduction (Machine)', 'Hip Adduction (Machine)', 'Kettlebell Swing'],
   Core: ['Crunch', 'Cable Crunch', 'Sit Up', 'Hanging Leg Raise', 'Leg Raise', 'Ab Wheel Rollout', 'Russian Twist', 'Pallof Press (Cable)'],
+  Cardio: ['Running', 'Treadmill', 'Walking', 'Hiking', 'Cycling', 'Stationary Bike', 'Rowing Machine', 'Elliptical', 'Stair Climber', 'Swimming', 'Jump Rope'],
   Other: ['Power Clean (Barbell)', 'Clean and Jerk (Barbell)', 'Snatch (Barbell)', 'Thruster (Barbell)', 'Wrist Curl', 'Burpee'],
 };
 

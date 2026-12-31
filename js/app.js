@@ -3,9 +3,11 @@ import { actions, changed, importFile, wireSearch } from './actions.js';
 import { editorView } from './views/editor.js';
 import { homeView, historyView, workoutView, exercisesView, exerciseTab, exerciseView, settingsView } from './views/pages.js';
 import { profileView } from './views/profile.js';
+import { badgesView, drawWeight } from './views/progress.js';
+import { filled, parseTime } from './sets.js';
 import { drawStats } from './views/stats.js';
 import { reviewView } from './views/review.js';
-import { parseNum } from './units.js';
+import { parseNum, distUnitFor } from './units.js';
 import { series, volume } from './stats.js';
 import { drawChart, drawBars } from './chart.js';
 import { getRest, remaining, stopRest, chime, play, keepAwake } from './timer.js';
@@ -26,15 +28,15 @@ export function render() {
   setLook(state.settings);
   setWeekStart(state.settings.weekStart);
   if (m && !state[m]) return location.replace('#/workout');
-  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: profileView, exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
+  const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: profileView, badges: badgesView, exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
-  const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises', stats: 'profile' }[view] ?? view;
+  const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises', stats: 'profile', badges: 'profile' }[view] ?? view;
   document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.hash === `#/${tab}` ? 'page' : 'false'));
   if (view === 'exercises') wireSearch(main, x => go(`#/exercise/${encodeURIComponent(x)}`), exerciseTab);
   const chart = document.getElementById('chart');
   if (chart) {
     const s = series(state.workouts, id, state.settings.unit);
-    drawChart(chart, s.points, s.metric === 'e1rm' ? state.settings.unit : 'reps');
+    drawChart(chart, s.points, { e1rm: state.settings.unit, reps: 'reps', distance: distUnitFor(state.settings.unit), time: 'min' }[s.metric]);
   }
   const bars = document.getElementById('bars');
   if (bars) {
@@ -43,6 +45,7 @@ export function render() {
     drawBars(bars, recent, n => fmtVolume(n, unit));
   }
   drawStats();
+  drawWeight();
   tick();
 }
 
@@ -94,12 +97,13 @@ main.addEventListener('input', e => {
   } else {
     const row = el.closest('[data-set]');
     const s = item.exercises[el.closest('[data-ex]').dataset.ex].sets[row.dataset.set];
-    let n = parseNum(el.value);
+    let n = field === 'time' ? parseTime(el.value) : parseNum(el.value);
     el.classList.toggle('bad', el.value.trim() !== '' && (n === null || (field === 'reps' && !Number.isInteger(n))));
     if (field === 'reps' && !Number.isInteger(n)) n = null;
     s[field] = n;
     if (field === 'weight') s.unit = state.settings.unit;
-    if (!s.reps && s.done && mode() === 'active') {
+    if (field === 'distance') s.distUnit = distUnitFor(state.settings.unit);
+    if (!filled(s) && s.done && mode() === 'active') {
       s.done = false;
       row.classList.remove('done');
       row.querySelector('.check').setAttribute('aria-pressed', 'false');

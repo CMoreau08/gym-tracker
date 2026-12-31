@@ -1,8 +1,9 @@
 import { state, exercise } from '../state.js';
-import { esc, fmtDate, fmtLength, fmtSet, fmtVolume } from '../ui.js';
+import { counts, isCardio } from '../sets.js';
+import { esc, fmtDist, fmtDate, fmtLength, fmtSet, fmtVolume } from '../ui.js';
 import { volume, prKeys } from '../stats.js';
 import { toKg } from '../units.js';
-import { range, buckets, inRange, totals, streaks, compareTo, trainingDay, weekdayIndex } from '../period.js';
+import { range, buckets, inRange, totals, streaks, compareTo, trainingDay, weekdayIndex, cardioTotals } from '../period.js';
 import { REGIONS, GROUP_NAMES, muscleLoad, levelsOf, groupSets } from '../muscles.js';
 import { bodyMap } from '../body.js';
 import { drawBars } from '../chart.js';
@@ -54,7 +55,7 @@ function calendar(r, workouts, unit) {
 }
 
 function highlights(workouts, unit) {
-  const lifts = workouts.flatMap(w => w.exercises.flatMap(e => e.sets.map(s => ({ w, e, s }))));
+  const lifts = workouts.flatMap(w => w.exercises.flatMap(e => e.sets.filter(counts).map(s => ({ w, e, s }))));
   const lift = top(lifts, x => toKg(x.s)), big = top(workouts, w => volume(w, unit)), long = top(workouts, w => w.endedAt - w.startedAt);
   const weekdays = new Map();
   for (const w of workouts) { const d = new Date(w.startedAt).toLocaleDateString(undefined, { weekday: 'long' }); weekdays.set(d, (weekdays.get(d) ?? 0) + 1); }
@@ -69,9 +70,9 @@ function highlights(workouts, unit) {
 
 function favourites(workouts) {
   const count = new Map();
-  for (const e of workouts.flatMap(w => w.exercises)) count.set(e.exerciseId, (count.get(e.exerciseId) ?? 0) + e.sets.length);
+  for (const e of workouts.flatMap(w => w.exercises)) count.set(e.exerciseId, (count.get(e.exerciseId) ?? 0) + e.sets.filter(s => counts(s) || isCardio(s)).length);
   return `<ul class="sets">${[...count].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) =>
-    `<li><a href="#/exercise/${esc(encodeURIComponent(id))}">${esc(exercise(id).name)}</a><b>${plural(n, 'set')}</b></li>`).join('')}</ul>`;
+    `<li><a href="#/exercise/${esc(encodeURIComponent(id))}">${esc(exercise(id).name)}</a><b>${plural(n, exercise(id).muscle === 'Cardio' ? 'time' : 'set')}</b></li>`).join('')}</ul>`;
 }
 
 export function statsView() {
@@ -83,7 +84,7 @@ export function statsView() {
   const t = totals(workouts, unit), was = before && totals(before, unit);
   const prs = [...prKeys(state.workouts)], records = list => { const ids = new Set(list.map(w => w.id)); return prs.filter(k => ids.has(k.split(':').slice(0, -2).join(':'))).length; };
   const tile = (label, value, then) => `<div><dt>${label}</dt><dd>${value}</dd>${was?.workouts ? `<small>${kind === 'day' ? 'Last time' : `${kind[0].toUpperCase() + kind.slice(1)} before`}: ${then}</small>` : ''}</div>`;
-  const load = muscleLoad(workouts, exercise);
+  const load = muscleLoad(workouts, exercise), moved = cardioTotals(workouts, unit);
   return `<h2 class="big" id="stats">Stats</h2>
     <div class="segment five">${KINDS.map(([k, label]) => `<label><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>
     ${kind === 'life' ? '' : `<div class="period"><button class="icon" data-act="earlier" aria-label="Earlier" ${(kind === 'day' ? prevOffset === null : r.start <= first && offset < 0) ? 'disabled' : ''}>‹</button>
@@ -104,6 +105,7 @@ export function statsView() {
     <section class="block"><div class="section"><h2>${kind === 'day' ? 'Last 14 days' : 'Over time'}</h2><select name="metric" aria-label="Chart">${METRICS.map(([m, label]) =>
       `<option value="${m}" ${m === state.stats.metric ? 'selected' : ''}>${label}</option>`).join('')}</select></div><div id="over-time"></div></section>
     ${kind === 'year' ? `<section class="block"><h2>Training days</h2>${calendar(r, workouts, unit)}</section>` : ''}
+    ${moved.sessions ? `<section class="block"><h2>Cardio</h2><dl class="stats"><div><dt>Sessions</dt><dd>${moved.sessions}</dd></div><div><dt>Time</dt><dd>${fmtLength(moved.time * 1000)}</dd></div>${moved.distance ? `<div><dt>Distance</dt><dd>${fmtDist(moved.distance, unit)}</dd></div>` : ''}</dl></section>` : ''}
     <section class="block"><h2>Muscle balance</h2>${radar(groupSets(workouts, exercise))}</section>
     <section class="block"><h2>Muscle heat map</h2>${bodyMap(levelsOf(load), { figure })}</section>
     ${Object.keys(load).length ? `<section class="block"><h2>Sets per muscle</h2>${ranking(load)}</section>` : ''}

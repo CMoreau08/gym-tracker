@@ -71,10 +71,13 @@ function curve(text) {
   return `M${p[0]}${p.map((q, i) => `C${ctl(q, slope(i), 1)} ${ctl(at(i + 1), slope(i + 1), -1)} ${at(i + 1)}`).join('')}Z`;
 }
 
+/** [{level, d}] for each lit muscle: the outline of its left half, to be mirrored for the right. */
+export const muscleShapes = (figure, view, levels) => Object.entries(SHAPES[figure][view]).filter(([m]) => levels[m])
+  .map(([m, shapes]) => ({ level: levels[m], d: shapes.map(curve).join('') }));
+
 function side(figure, view, levels) {
-  const lit = Object.entries(SHAPES[figure][view]).filter(([m]) => levels[m]).map(([m, shapes]) => {
-    const d = shapes.map(curve).join('');
-    return `<g class="m lv${levels[m]}"><path d="${d}"/><path d="${d}" transform="translate(1364) scale(-1 1)"/></g>`;
+  const lit = muscleShapes(figure, view, levels).map(({ level, d }) => {
+    return `<g class="m lv${level}"><path d="${d}"/><path d="${d}" transform="translate(1364) scale(-1 1)"/></g>`;
   }).join('');
   const art = scheme => `<image class="${scheme}" href="body/${figure}-${view}-${scheme}.webp" width="1365" height="2048"/>`;
   return `<svg viewBox="170 45 1024 1965" aria-hidden="true">${art('light')}${art('dark')}${lit}</svg>`;

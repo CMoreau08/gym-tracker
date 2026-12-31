@@ -15,6 +15,13 @@ export function convert(weight, from, to) {
   return Math.round(n * 10) / 10;
 }
 
+const KM_PER_MI = 1.609344;
+export const distUnitFor = unit => (unit === 'kg' ? 'km' : 'mi');
+export function convertDist(d, from, to) {
+  if (d == null || from === to) return d;
+  return Math.round((from === 'mi' ? d * KM_PER_MI : d / KM_PER_MI) * 100) / 100;
+}
+
 export const toKg = s => (s.unit === 'kg' ? s.weight ?? 0 : (s.weight ?? 0) / LB_PER_KG);
 
 /** Estimated one-rep max in kg (Epley). */

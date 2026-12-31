@@ -1,5 +1,7 @@
 // Time ranges, totals and streaks for the stats tab. Dates go through the Date constructor, so clock changes don't matter.
 import { volume } from './stats.js';
+import { counts, isCardio } from './sets.js';
+import { convertDist, distUnitFor } from './units.js';
 
 const date = (y, m, d = 1) => new Date(y, m, d).getTime();
 const parts = t => { const d = new Date(t); return [d.getFullYear(), d.getMonth(), d.getDate()]; };
@@ -9,7 +11,7 @@ let firstDay = 1;
 export const setWeekStart = day => { firstDay = day; };
 /** How many days into its week a time falls. */
 export const weekdayIndex = t => (new Date(t).getDay() - firstDay + 7) % 7;
-const weekStart = (t, add = 0) => dayStart(t, add * 7 - weekdayIndex(t));
+export const weekStart = (t, add = 0) => dayStart(t, add * 7 - weekdayIndex(t));
 const fmt = (t, o) => new Date(t).toLocaleDateString(undefined, o);
 
 /** offset 0 is the current period, -1 the one before. end is exclusive. */
@@ -90,7 +92,7 @@ export function buckets(kind, { start, end }, workouts, now = Date.now()) {
 }
 
 export function totals(workouts, unit) {
-  const sets = workouts.flatMap(w => w.exercises.flatMap(e => e.sets));
+  const sets = workouts.flatMap(w => w.exercises.flatMap(e => e.sets)).filter(counts);
   return {
     workouts: workouts.length,
     volume: volume({ exercises: workouts.flatMap(w => w.exercises) }, unit),
@@ -98,6 +100,13 @@ export function totals(workouts, unit) {
     reps: sets.reduce((n, s) => n + (s.reps ?? 0), 0),
     time: workouts.reduce((n, w) => n + w.endedAt - w.startedAt, 0),
   };
+}
+
+/** sessions counts workouts with cardio in them. time is in seconds. */
+export function cardioTotals(workouts, unit) {
+  const of = w => w.exercises.flatMap(e => e.sets).filter(isCardio), sets = workouts.flatMap(of);
+  return { sessions: workouts.filter(w => of(w).length).length, time: sets.reduce((n, s) => n + (s.time ?? 0), 0),
+    distance: Math.round(sets.reduce((n, s) => n + (convertDist(s.distance, s.distUnit, distUnitFor(unit)) ?? 0), 0) * 100) / 100 };
 }
 
 function longest(starts, next) {

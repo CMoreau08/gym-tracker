@@ -1,6 +1,10 @@
 // What each button does. Keys match data-act in the views.
-import { state, exercise, allExercises, save, destroy, saveActive, saveSettings, importAll } from './state.js';
-import { start, newSets, finish, toRoutine, newId } from './workout.js';
+import { state, exercise, cardio, inUse, allExercises, save, destroy, saveActive, saveSettings, importAll } from './state.js';
+import { start, newSets, finish, toRoutine, newId, restAfter } from './workout.js';
+import { filled, isCardio, supersetOf } from './sets.js';
+import { form, setForm, noteForm, goalForm, weightForm } from './forms.js';
+import { dayOf } from './goals.js';
+import { drawCard } from './card.js';
 import { trainingDay } from './period.js';
 import { MUSCLES } from './exercises.js';
 import { makeBackup, parseBackup } from './backup.js';
@@ -31,7 +35,7 @@ async function exerciseForm(ex) {
   let saved = null;
   await sheet(`<h2>${ex ? 'Rename exercise' : 'New exercise'}</h2><form>
       <label>Name<input name="name" required maxlength="80" autocomplete="off" value="${esc(ex?.name)}"></label>
-      <label>Muscle<select name="muscle">${MUSCLES.map(m => `<option ${m === ex?.muscle ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      <label>Muscle<select name="muscle">${MUSCLES.filter(m => !ex || !inUse(ex.id) || (m === 'Cardio') === (ex.muscle === 'Cardio')).map(m => `<option ${m === ex?.muscle ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
       <div class="stack"><button class="btn primary">Save</button><button type="button" class="btn" data-value="">Cancel</button></div></form>`, {
     setup: (d, close) => d.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
@@ -61,7 +65,7 @@ async function begin(name, exercises) {
     if (a !== 'discard') return;
   }
   stopRest();
-  state.active = start({ name, exercises, history: state.workouts, unit: state.settings.unit, now: Date.now() });
+  state.active = start({ name, exercises, history: state.workouts, unit: state.settings.unit, now: Date.now(), cardio });
   saveActive();
   go('#/active');
 }
@@ -70,6 +74,31 @@ function clearActive() {
   state.active = null;
   saveActive();
   stopRest();
+}
+
+/** A share of a set's weight, rounded to something you can load. */
+function lighter(s, share) {
+  if (!s?.weight) return null;
+  const step = s.unit === 'kg' ? 2.5 : 5;
+  return Math.max(step, Math.round((s.weight * share) / step) * step);
+}
+
+const saveGoal = goal => saveSettings({ liftGoals: [...state.settings.liftGoals.filter(g => g.id !== goal.id), goal] });
+/** One entry a day: logging again the same day replaces it. */
+const logWeight = entry => saveSettings({ weights: [...state.settings.weights.filter(w => w.day !== entry.day), entry].sort((a, b) => a.day.localeCompare(b.day)) });
+
+async function shareFile(file, share = true) {
+  // Home-screen apps on iPhone can't download files, so they always need the share sheet.
+  if (share && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') toast("Couldn't open the share sheet"); return false; }
+    return true;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
 }
 
 function stepStats(step) {
@@ -89,44 +118,75 @@ export const actions = {
   async addExercise() {
     const id = await pickExercise();
     if (!id) return;
-    const m = mode(), last = state.workouts.length ? newSets(id, 1, state.workouts, state.settings.unit)[0] : null;
-    if (m === 'routine') state.routine.exercises.push({ exerciseId: id, sets: state.settings.sets });
-    else if (m === 'edit') state.edit.exercises.push({ exerciseId: id, sets: [{ ...(last ?? newSets(id, 1, [], state.settings.unit)[0]), reps: null }] });
-    else state.active.exercises.push({ exerciseId: id, sets: newSets(id, state.settings.sets, state.workouts, state.settings.unit) });
+    const m = mode(), { unit } = state.settings, run = cardio(id);
+    if (m === 'routine') state.routine.exercises.push({ exerciseId: id, sets: run ? 1 : state.settings.sets });
+    else if (m === 'edit') state.edit.exercises.push({ exerciseId: id, sets: [{ ...newSets(id, 1, state.workouts, unit, run).at(-1), reps: null, ...(run && { time: null }) }] });
+    else state.active.exercises.push({ exerciseId: id, sets: newSets(id, run ? 1 : state.settings.sets, state.workouts, unit, run) });
     changed();
     render();
     document.querySelector('main .block:last-of-type')?.scrollIntoView({ block: 'center' });
   },
   async exerciseMenu(el) {
-    const i = exOf(el), list = state[mode()].exercises;
-    const a = await ask(exercise(list[i].exerciseId).name, '', [
+    const i = exOf(el), item = state[mode()], list = item.exercises, ex = list[i], group = supersetOf(list, i), next = list[i + 1];
+    const a = await ask(exercise(ex.exerciseId).name, '', [
+      [state.settings.notes[ex.exerciseId] ? 'Edit note' : 'Add note', 'note'],
+      ...(next && !(group && i < group.last) ? [[`Superset with ${exercise(next.exerciseId).name}`, 'link']] : []),
+      ...(group ? [['Take out of superset', 'unlink']] : []),
       ...(i > 0 ? [['Move up', 'up']] : []), ...(i < list.length - 1 ? [['Move down', 'down']] : []),
-      ['Remove', 'remove', 'danger'], ['Cancel', '']]);
+      ['Remove exercise', 'remove', 'danger'], ['Cancel', '']]);
     if (!a) return;
-    const [ex] = list.splice(i, 1);
-    if (a !== 'remove') list.splice(a === 'up' ? i - 1 : i + 1, 0, ex);
+    if (a === 'note') return actions.editNote(null, ex.exerciseId);
+    if (a === 'link') {
+      const id = (group && ex.superset) || newId(), after = supersetOf(list, i + 1);
+      ex.superset = id;
+      for (let k = i + 1; k <= (after?.last ?? i + 1); k++) list[k].superset = id;
+    } else if (a === 'unlink') delete ex.superset;
+    else {
+      list.splice(i, 1);
+      if (a !== 'remove') list.splice(a === 'up' ? i - 1 : i + 1, 0, ex);
+    }
     changed();
     render();
+  },
+  async editNote(el, id = idOf(el)) {
+    const saved = await noteForm(id, text => {
+      const { [id]: _, ...notes } = state.settings.notes;
+      return saveSettings({ notes: text ? { ...notes, [id]: text } : notes });
+    });
+    if (saved) render();
+  },
+  async setMenu(el) {
+    const { sets } = state[mode()].exercises[exOf(el)], j = setOf(el), result = await setForm(sets, j);
+    if (result === 'delete') sets.splice(j, 1);
+    if (result) { changed(); render(); }
   },
   addSet(el) {
+    const ex = state[mode()].exercises[exOf(el)], { sets } = ex, { unit } = state.settings;
+    const prev = sets.findLast(s => !s.type) ?? sets.at(-1);
+    sets.push(cardio(ex.exerciseId) ? newSets('', 1, [], unit, true)[0] : { weight: prev?.weight ?? null, unit: prev?.unit ?? unit, reps: prev?.reps ?? null, done: false });
+    changed();
+    render();
+  },
+  /** Goes after any warm-ups already there, at about half the weight of the first working set. */
+  addWarmup(el) {
+    const { sets } = state[mode()].exercises[exOf(el)], first = sets.find(s => s.type !== 'warmup'), at = sets.findIndex(s => s.type !== 'warmup');
+    const s = { weight: lighter(first, 0.5), unit: first?.unit ?? state.settings.unit, reps: first?.reps ?? null, done: false, type: 'warmup' };
+    sets.splice(at < 0 ? sets.length : at, 0, s);
+    changed();
+    render();
+  },
+  addDrop(el) {
     const { sets } = state[mode()].exercises[exOf(el)], prev = sets.at(-1);
-    sets.push({ weight: prev?.weight ?? null, unit: prev?.unit ?? state.settings.unit, reps: prev?.reps ?? null, done: false });
+    sets.push({ weight: lighter(prev, 0.8), unit: prev?.unit ?? state.settings.unit, reps: prev?.reps ?? null, done: false, type: 'drop' });
     changed();
     render();
   },
-  async removeSet(el) {
-    const { sets } = state.active.exercises[exOf(el)];
-    if (sets.at(-1).done && await ask('Remove a completed set?', '', [['Remove', 'yes', 'danger'], ['Cancel', '']]) !== 'yes') return;
-    sets.pop();
-    changed();
-    render();
-  },
-  dropSet(el) { state.edit.exercises[exOf(el)].sets.splice(setOf(el), 1); render(); },
+  deleteSet(el) { state[mode()].exercises[exOf(el)].sets.splice(setOf(el), 1); changed(); render(); },
   toggleSet(el) {
-    const s = state.active.exercises[exOf(el)].sets[setOf(el)];
-    if (!s.done && !s.reps) { toast('Enter reps first'); return el.closest('.set').querySelector('[data-field=reps]').focus(); }
+    const i = exOf(el), j = setOf(el), s = state.active.exercises[i].sets[j], need = isCardio(s) ? 'time' : 'reps';
+    if (!s.done && !filled(s)) { toast(need === 'time' ? 'Enter the minutes first' : 'Enter reps first'); return el.closest('.set').querySelector(`[data-field=${need}]`).focus(); }
     s.done = !s.done;
-    if (s.done && state.settings.autoRest) startRest(state.settings.rest);
+    if (s.done && state.settings.autoRest && restAfter(state.active.exercises, i, j)) startRest(state.settings.rest);
     saveActive();
     render();
   },
@@ -170,9 +230,9 @@ export const actions = {
       return;
     }
     const w = state.edit;
-    for (const s of w.exercises.flatMap(e => e.sets)) s.done = s.reps > 0;
+    for (const s of w.exercises.flatMap(e => e.sets)) s.done = filled(s);
     const result = finish(w, w.endedAt);
-    if (!result) return toast('Enter reps for at least one set, or delete the workout');
+    if (!result) return toast('Fill in at least one set, or delete the workout');
     result.name = result.name.trim() || 'Workout';
     if (await save('workouts', result)) go(`#/history/${encodeURIComponent(w.id)}`);
   },
@@ -182,16 +242,46 @@ export const actions = {
       && await destroy('workouts', id)) go('#/history');
   },
 
-  editProfile: () => sheet(profileForm(), {
-    setup: (d, close) => d.querySelector('form').addEventListener('submit', async e => {
-      e.preventDefault();
-      let profile;
-      try { profile = readProfile(new FormData(e.target), parseNum); } catch (err) { return toast(err.message); }
+  async editProfile() {
+    const saved = await form(profileForm(), async f => {
+      const { profile, weight } = readProfile(f, parseNum);
       await saveSettings({ profile });
-      close('saved');
-      render();
-    }),
-  }),
+      if (weight) await logWeight({ day: dayOf(Date.now()), ...weight });
+    });
+    if (saved) render();
+  },
+  async logWeight() { if (await weightForm(logWeight)) render(); },
+  async deleteWeight(el) {
+    const { day } = el.closest('[data-day]').dataset;
+    await saveSettings({ weights: state.settings.weights.filter(w => w.day !== day) });
+    render();
+    const list = document.querySelector('details');
+    if (list) list.open = true;
+  },
+  async addGoal() {
+    const id = await pickExercise();
+    if (id) await actions.setGoal(null, id);
+  },
+  async setGoal(el, id = idOf(el)) {
+    if (cardio(id)) return toast('Goals are for lifts, not cardio');
+    if (await goalForm(id, null, g => saveGoal({ id: newId(), ...g }))) render();
+  },
+  async goalMenu(el) {
+    const id = idOf(el), g = state.settings.liftGoals.find(x => x.id === id);
+    const a = await ask(exercise(g.exerciseId).name, '', [['Edit goal', 'edit'], ['Delete goal', 'delete', 'danger'], ['Cancel', '']]);
+    if (a === 'edit' && await goalForm(g.exerciseId, g, x => saveGoal({ id, ...x }))) render();
+    if (a === 'delete') { await saveSettings({ liftGoals: state.settings.liftGoals.filter(x => x.id !== id) }); render(); }
+  },
+  async share(el) {
+    const w = state.workouts.find(x => x.id === el.dataset.workout);
+    let file;
+    try { file = await drawCard(w); } catch (e) { console.warn(e); return toast("Couldn't make the picture"); }
+    const src = URL.createObjectURL(file), can = navigator.canShare?.({ files: [file] });
+    await sheet(`<img class="cardimg" src="${src}" alt="A picture of this workout"><div class="stack">
+      <button class="btn primary" data-send>${can ? 'Share' : 'Save picture'}</button><button class="btn" data-value="">Close</button></div>`,
+    { setup: d => d.querySelector('[data-send]').addEventListener('click', () => shareFile(file)) });
+    URL.revokeObjectURL(src);
+  },
   prevMonth() { state.calendar--; render(); }, nextMonth() { state.calendar++; render(); },
   showDay(el) {
     Object.assign(state.stats, { kind: 'day', offset: Number(el.dataset.offset) });
@@ -233,16 +323,7 @@ export const actions = {
   async export() {
     const name = `gym-backup-${new Date().toLocaleDateString('sv')}.json`;
     const file = new File([makeBackup(state)], name, { type: 'application/json' });
-    // Home-screen apps on iPhone can't download files, so use the share sheet there.
-    if (navigator.standalone && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') toast("Couldn't open the share sheet"); return; }
-    } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(file);
-      a.download = name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    }
+    if (!await shareFile(file, navigator.standalone)) return;
     localStorage.setItem(LAST_EXPORT, Date.now());
     render();
   },

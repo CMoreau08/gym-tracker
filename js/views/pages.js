@@ -1,13 +1,20 @@
-import { state, exercise, allExercises, inUse } from '../state.js';
-import { esc, fmtDate, fmtLength, fmtSet, fmtVolume } from '../ui.js';
+import { state, exercise, allExercises, inUse, cardio } from '../state.js';
+import { esc, fmtClock, fmtDate, fmtDist, fmtLength, fmtSet, fmtVolume } from '../ui.js';
 import { MUSCLES, search } from '../exercises.js';
 import { records, prKeys, series, volume, mostUsed, exerciseTotals } from '../stats.js';
-import { e1rm } from '../units.js';
+import { convertDist, distUnitFor, e1rm } from '../units.js';
+import { counts, isCardio, labels, supersetOf } from '../sets.js';
+import { cardioTotals } from '../period.js';
+import { goalCard } from './progress.js';
 import { muscleLevels } from '../muscles.js';
 import { bodyMap } from '../body.js';
 
 const newest = list => [...list].sort((a, b) => b.startedAt - a.startedAt);
-const best = sets => sets.reduce((a, b) => (e1rm(b) > e1rm(a) || (!e1rm(a) && !e1rm(b) && (b.reps ?? 0) > (a.reps ?? 0)) ? b : a));
+const better = (b, a) => (isCardio(a) ? (b.distance ?? 0) - (a.distance ?? 0) || (b.time ?? 0) - (a.time ?? 0) : e1rm(b) - e1rm(a) || (!e1rm(a) && (b.reps ?? 0) - (a.reps ?? 0))) > 0;
+const best = sets => { const main = sets.filter(counts); return (main.length ? main : sets).reduce((a, b) => (better(b, a) ? b : a)); };
+/** The sets of one exercise as list items, saying which were warm-ups or drop sets, with any notes. */
+const setLines = (e, unit, isPr) => { const names = labels(e.sets); return e.sets.map((s, j) => `<li><span>${fmtSet(s, unit)}${{ W: ' <small>Warm-up</small>', D: ' <small>Drop set</small>' }[names[j]] ?? ''}${
+  s.note ? `<small class="note">${esc(s.note)}</small>` : ''}</span>${isPr(j) ? PR : ''}</li>`).join(''); };
 const PR = '<span class="pr" title="Personal record">★ PR</span>';
 const back = (href, label) => `<a class="back" href="${href}">‹ ${label}</a>`;
 
@@ -39,7 +46,7 @@ export function historyView() {
     return `${heading}<a class="card block" href="#/history/${esc(encodeURIComponent(w.id))}">
       <header><h3>${esc(w.name)}</h3>${count ? `<span class="pr">★ ${count} PR${count > 1 ? 's' : ''}</span>` : ''}</header>
       <p>${meta(w, unit)}</p>
-      <ul>${w.exercises.map(e => `<li><span>${e.sets.length} × ${esc(exercise(e.exerciseId).name)}</span><span>${fmtSet(best(e.sets), unit)}</span></li>`).join('')}</ul></a>`;
+      <ul>${w.exercises.map(e => `<li><span>${isCardio(e.sets[0]) ? '' : `${e.sets.filter(counts).length || e.sets.length} × `}${esc(exercise(e.exerciseId).name)}</span><span>${fmtSet(best(e.sets), unit)}</span></li>`).join('')}</ul></a>`;
   }).join('') || '<p class="empty">Finished workouts show up here.</p>'}`;
 }
 
@@ -50,8 +57,8 @@ export function workoutView(id) {
   return `${back('#/history', 'History')}<div data-id="${esc(w.id)}"><h1>${esc(w.name)}</h1>
     <p>${meta(w, unit)}</p>
     <div class="row"><button class="btn primary" data-act="repeat">Repeat</button><button class="btn" data-act="edit">Edit</button></div>
-    ${w.exercises.map((e, i) => `<section class="block"><h2><a href="#/exercise/${esc(encodeURIComponent(e.exerciseId))}">${esc(exercise(e.exerciseId).name)}</a></h2>
-      <ol class="sets">${e.sets.map((s, j) => `<li><span>${fmtSet(s, unit)}</span>${prs.has(`${w.id}:${i}:${j}`) ? PR : ''}</li>`).join('')}</ol></section>`).join('')}
+    ${w.exercises.map((e, i) => `<section class="block">${supersetOf(w.exercises, i) ? `<small class="tag">Superset ${supersetOf(w.exercises, i).letter}</small>` : ''}<h2><a href="#/exercise/${esc(encodeURIComponent(e.exerciseId))}">${esc(exercise(e.exerciseId).name)}</a></h2>
+      <ol class="sets">${setLines(e, unit, j => prs.has(`${w.id}:${i}:${j}`))}</ol></section>`).join('')}
     <button class="btn wide" data-act="summary">View summary</button>
     <section class="block"><h2>Muscles worked</h2>${bodyMap(muscleLevels(w, exercise), { figure: state.settings.figure })}</section>
     <button class="btn wide" data-act="saveRoutine">Save as routine</button>
@@ -90,23 +97,35 @@ export const searchBar = () => `<div class="row search">
 export const exercisesView = () => `<div class="section"><h1>Exercises</h1><button class="btn quiet" data-act="newExercise">New exercise</button></div>
   ${searchBar()}<div class="results">${exerciseTab('', '')}</div>`;
 
+function cardioStats(sessions, id, unit, stat) {
+  const only = sessions.map(w => ({ ...w, exercises: w.exercises.filter(e => e.exerciseId === id) })), all = cardioTotals(only, unit);
+  const sets = only.flatMap(w => w.exercises.flatMap(e => e.sets)).filter(isCardio), dist = s => convertDist(s.distance, s.distUnit, distUnitFor(unit)) ?? 0;
+  const paced = sets.filter(s => dist(s) && s.time).map(s => s.time / dist(s));
+  return stat('Total time', fmtClock(all.time)) + stat('Longest', fmtClock(Math.max(...sets.map(s => s.time ?? 0))))
+    + (all.distance ? stat('Total distance', fmtDist(all.distance, unit)) + stat('Farthest', fmtDist(Math.max(...sets.map(dist)), unit)) : '')
+    + (paced.length ? stat('Best pace', `${fmtClock(Math.round(Math.min(...paced)))} / ${distUnitFor(unit)}`) : '');
+}
+
 export function exerciseView(id) {
   const ex = exercise(id), { unit } = state.settings;
   const r = records(state.workouts, id), s = series(state.workouts, id, unit), prs = prKeys(state.workouts);
   const sessions = newest(state.workouts.filter(w => w.exercises.some(e => e.exerciseId === id)));
   const oneRm = s.points.length ? Math.max(...s.points.map(p => p.value)) : 0;
-  const t = exerciseTotals(state.workouts, id, unit);
+  const run = cardio(id), t = exerciseTotals(state.workouts, id, unit);
   const stat = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   return `${back('#/exercises', 'Exercises')}<div data-id="${esc(id)}"><div class="section"><h1>${esc(ex.name)}</h1>${starButton({ id, name: ex.name })}</div><p>${ex.muscle}</p>
+    ${state.settings.notes[id] ? `<p class="note">${esc(state.settings.notes[id])}</p>` : ''}
+    <div class="row"><button class="btn" data-act="editNote">${state.settings.notes[id] ? 'Edit note' : 'Add note'}</button>${cardio(id) ? '' : '<button class="btn" data-act="setGoal">Set a goal</button>'}</div>
+    ${state.settings.liftGoals.filter(g => g.exerciseId === id).map(goalCard).join('')}
     ${sessions.length ? `<dl class="stats">
       ${r.weight ? stat('Heaviest', fmtSet(r.weight, unit)) + stat('Est. 1-rep max', `${oneRm} ${unit}`) : ''}
       ${r.reps ? stat('Most reps', fmtSet(r.reps, unit)) : ''}
-      ${stat('Workouts', t.workouts)}${stat('Sets', t.sets.toLocaleString())}${stat('Reps', t.reps.toLocaleString())}
+      ${stat('Workouts', t.workouts)}${run ? cardioStats(sessions, id, unit, stat) : stat('Sets', t.sets.toLocaleString()) + stat('Reps', t.reps.toLocaleString())}
       ${t.volume ? stat('Total volume', fmtVolume(t.volume, unit)) : ''}${stat('Last done', fmtDate(t.last))}</dl>
-    ${s.points.length ? `<section class="block"><h2>${s.metric === 'e1rm' ? 'Estimated 1-rep max' : 'Most reps in a set'}</h2><div id="chart"></div></section>` : ''}
+    ${s.points.length ? `<section class="block"><h2>${{ e1rm: 'Estimated 1-rep max', reps: 'Most reps in a set', distance: 'Longest distance', time: 'Longest time' }[s.metric]}</h2><div id="chart"></div></section>` : ''}
     <h2 class="month">Every session</h2>
     ${sessions.map(w => `<a class="block session" href="#/history/${esc(encodeURIComponent(w.id))}"><h3>${fmtDate(w.startedAt)}</h3><ol class="sets">
-      ${w.exercises.flatMap((e, i) => (e.exerciseId === id ? e.sets.map((x, j) => `<li><span>${fmtSet(x, unit)}</span>${prs.has(`${w.id}:${i}:${j}`) ? PR : ''}</li>`) : [])).join('')}</ol></a>`).join('')}`
+      ${w.exercises.flatMap((e, i) => (e.exerciseId === id ? [setLines(e, unit, j => prs.has(`${w.id}:${i}:${j}`))] : [])).join('')}</ol></a>`).join('')}`
     : '<p class="empty">Log this exercise and your progress will show up here.</p>'}
     ${ex.custom ? `<div class="row"><button class="btn" data-act="editExercise">Rename</button>
       ${inUse(id) ? '' : '<button class="btn danger" data-act="deleteExercise">Delete</button>'}</div>` : ''}</div>`;

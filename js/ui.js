@@ -1,4 +1,5 @@
-import { convert } from './units.js';
+import { convert, convertDist, distUnitFor } from './units.js';
+import { isCardio } from './sets.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]);
@@ -16,8 +17,10 @@ export const fmtClock = seconds => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 };
 
-export const fmtSet = (s, unit) =>
-  s.weight ? `${convert(s.weight, s.unit, unit)} ${unit} × ${s.reps ?? 0}` : `${s.reps ?? 0} reps`;
+export const fmtDist = (d, unit) => `${d.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${distUnitFor(unit)}`;
+export const fmtSet = (s, unit) => isCardio(s)
+  ? `${s.distance ? `${fmtDist(convertDist(s.distance, s.distUnit, distUnitFor(unit)), unit)} in ` : ''}${fmtClock(s.time ?? 0)}`
+  : s.weight ? `${convert(s.weight, s.unit, unit)} ${unit} × ${s.reps ?? 0}` : `${s.reps ?? 0} reps`;
 
 export const fmtVolume = (n, unit) => `${n.toLocaleString()} ${unit}`;
 

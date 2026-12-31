@@ -1,4 +1,6 @@
 // Which muscles an exercise works, for the body diagram.
+import { counts } from './sets.js';
+
 export const REGIONS = {
   chest: 'Chest', shoulders: 'Shoulders', rearDelts: 'Rear shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
   abs: 'Abs', obliques: 'Obliques', traps: 'Traps', lats: 'Lats', lowerBack: 'Lower back',
@@ -43,7 +45,7 @@ const RULES = [
 const GROUPS = {
   Chest: ['chest', 'triceps shoulders'], Back: ['lats traps', 'rearDelts biceps'], Shoulders: ['shoulders', 'triceps'],
   Biceps: ['biceps', 'forearms'], Triceps: ['triceps', ''], Legs: ['quads hamstrings', 'glutes calves'],
-  Glutes: ['glutes', 'hamstrings'], Core: ['abs', 'obliques'], Other: ['', ''],
+  Glutes: ['glutes', 'hamstrings'], Core: ['abs', 'obliques'], Cardio: ['', ''], Other: ['', ''],
 };
 
 const ruleFor = ex => (ex.custom ? null : RULES.find(([re]) => re.test(ex.name)));
@@ -54,7 +56,7 @@ export function musclesFor(ex) {
   return { primary, secondary };
 }
 
-const checked = e => e.sets.filter(s => s.done).length;
+const checked = e => e.sets.filter(s => s.done && counts(s)).length;
 
 /** {region: sets} over some workouts. A set counts 1 for main muscles and a half for helping ones. */
 export function muscleLoad(workouts, lookup) {

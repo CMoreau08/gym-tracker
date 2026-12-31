@@ -1,38 +1,46 @@
-import { state, exercise } from '../state.js';
-import { esc } from '../ui.js';
-import { convert } from '../units.js';
+import { state, exercise, cardio } from '../state.js';
+import { esc, fmtClock } from '../ui.js';
+import { convert, convertDist, distUnitFor } from '../units.js';
+import { isCardio, labels, supersetOf } from '../sets.js';
 import { lastSets } from '../stats.js';
 
 const val = v => (v == null ? '' : v);
+const minutes = sec => (sec == null ? '' : sec % 60 ? fmtClock(sec) : sec / 60);
 
-function setRow(s, i, last, unit, editing) {
-  const prev = last[i];
-  const weight = val(convert(s.weight, s.unit, unit));
-  const hint = prev ? `${prev.weight ? convert(prev.weight, prev.unit, unit) : 'BW'} × ${prev.reps ?? 0}` : '–';
-  return `<div class="set ${s.done && !editing ? 'done' : ''}" data-set="${i}">
-    <span class="n">${i + 1}</span><span class="last">${hint}</span>
-    <input data-field="weight" inputmode="decimal" autocomplete="off" aria-label="Weight" value="${weight}" placeholder="–">
-    <input data-field="reps" inputmode="numeric" autocomplete="off" aria-label="Reps" value="${val(s.reps)}" placeholder="–">
+function setRow(s, i, label, prev, unit, editing) {
+  const run = isCardio(s), input = (field, mode, name, value) =>
+    `<input data-field="${field}" inputmode="${mode}" autocomplete="off" aria-label="${name}" value="${value}" placeholder="–">`;
+  const hint = !prev ? '–' : run ? (prev.distance ? `${convertDist(prev.distance, prev.distUnit, distUnitFor(unit))} / ` : '') + minutes(prev.time)
+    : `${prev.weight ? convert(prev.weight, prev.unit, unit) : 'BW'} × ${prev.reps ?? 0}`;
+  const kind = { W: 'Warm-up', D: 'Drop set' }[label] ?? `Set ${label}`;
+  return `<div class="set ${s.done && !editing ? 'done' : ''} ${s.type ?? ''}" data-set="${i}">
+    <button class="n" data-act="setMenu" aria-label="${kind} options">${label}</button><span class="last">${hint}</span>
+    ${run ? input('distance', 'decimal', 'Distance', val(convertDist(s.distance, s.distUnit, distUnitFor(unit)))) + input('time', 'text', 'Minutes', minutes(s.time))
+      : input('weight', 'decimal', 'Weight', val(convert(s.weight, s.unit, unit))) + input('reps', 'numeric', 'Reps', val(s.reps))}
     ${editing
-      ? `<button class="check" data-act="dropSet" aria-label="Delete set ${i + 1}">×</button>`
-      : `<button class="check" data-act="toggleSet" aria-pressed="${s.done}" aria-label="Set ${i + 1} done">✓</button>`}
-  </div>`;
+      ? `<button class="check" data-act="deleteSet" aria-label="Delete ${kind.toLowerCase()}">×</button>`
+      : `<button class="check" data-act="toggleSet" aria-pressed="${s.done}" aria-label="${kind} done">✓</button>`}
+    ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}</div>`;
 }
 
-function card(ex, i, mode, history) {
-  const { unit } = state.settings;
-  const head = `<header><h2>${esc(exercise(ex.exerciseId).name)}</h2>
-    <button class="icon" data-act="exerciseMenu" aria-label="Exercise options">⋯</button></header>`;
-  if (mode === 'routine') return `<section class="block" data-ex="${i}">${head}
+function card(ex, i, mode, history, list) {
+  const { unit, notes } = state.settings, group = supersetOf(list, i), run = cardio(ex.exerciseId);
+  const cls = `block ${group ? `super ${i < group.last ? 'joined' : ''}` : ''}`;
+  const head = `${group ? `<small class="tag">Superset ${group.letter}</small>` : ''}<header><h2>${esc(exercise(ex.exerciseId).name)}</h2>
+    <button class="icon" data-act="exerciseMenu" aria-label="Exercise options">⋯</button></header>
+    ${notes[ex.exerciseId] ? `<p class="note">${esc(notes[ex.exerciseId])}</p>` : ''}`;
+  if (mode === 'routine') return `<section class="${cls}" data-ex="${i}">${head}
     <div class="stepper"><button class="icon" data-act="fewer" aria-label="Fewer sets">−</button>
     <span>${ex.sets} ${ex.sets === 1 ? 'set' : 'sets'}</span>
     <button class="icon" data-act="more" aria-label="More sets">+</button></div></section>`;
-  const last = lastSets(history, ex.exerciseId);
-  return `<section class="block" data-ex="${i}">${head}
-    <div class="set labels"><span>Set</span><span>Last time</span><span>${unit}</span><span>Reps</span><span></span></div>
-    ${ex.sets.map((s, j) => setRow(s, j, last, unit, mode === 'edit')).join('')}
-    <div class="row"><button class="btn quiet" data-act="addSet">Add set</button>
-    ${mode === 'active' && ex.sets.length ? '<button class="btn quiet" data-act="removeSet">Remove set</button>' : ''}</div></section>`;
+  // Compare warm-ups with warm-ups and working sets with working sets, however many of each there were.
+  const last = lastSets(history, ex.exerciseId), warm = s => s.type === 'warmup', seen = [0, 0], names = labels(ex.sets);
+  const rows = ex.sets.map((s, j) => setRow(s, j, names[j], last.filter(p => warm(p) === warm(s))[seen[Number(warm(s))]++], unit, mode === 'edit'));
+  return `<section class="${cls}" data-ex="${i}">${head}
+    <div class="set labels"><span>Set</span><span>Last time</span><span>${run ? distUnitFor(unit) : unit}</span><span>${run ? 'Minutes' : 'Reps'}</span><span></span></div>
+    ${rows.join('')}
+    <div class="row"><button class="btn quiet" data-act="addSet">${run ? 'Add another' : 'Add set'}</button>
+    ${run ? '' : '<button class="btn quiet" data-act="addWarmup">Warm-up</button><button class="btn quiet" data-act="addDrop">Drop set</button>'}</div></section>`;
 }
 
 const localTime = t => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -51,7 +59,7 @@ export function editorView(mode) {
     ${mode === 'edit' ? `<div class="row fields">
       <label>Started<input type="datetime-local" data-field="start" value="${localTime(w.startedAt)}"></label>
       <label>Minutes<input data-field="minutes" inputmode="numeric" value="${Math.max(1, Math.round((w.endedAt - w.startedAt) / 60000))}"></label></div>` : ''}
-    ${w.exercises.map((e, i) => card(e, i, mode, history)).join('')}
+    ${w.exercises.map((e, i) => card(e, i, mode, history, w.exercises)).join('')}
     <button class="btn wide" data-act="addExercise">Add exercise</button>
     ${mode === 'active' ? '<button class="btn danger wide" data-act="discard">Discard workout</button>' : ''}`;
 }
