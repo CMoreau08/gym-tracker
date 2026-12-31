@@ -16,6 +16,7 @@ try {
   const button = name => page.getByRole('button', { name, exact: true }).first();
   const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.goto(`http://localhost:${server.address().port}/`);
+  await button('Skip setup').click();
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   assert.equal(await page.title(), 'gym-test-1');
 

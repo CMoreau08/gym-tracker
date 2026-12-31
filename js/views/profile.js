@@ -45,17 +45,20 @@ const recapLink = () => (state.workouts.length ? `<a class="poster link" href="#
 
 export const profileView = () => `${details()}${weeklyGoal()}${statsLink()}${goalsSection()}${weightSection()}${badgesSection()}${recapLink()}`;
 
-export function profileForm() {
-  const p = state.settings.profile, lb = state.settings.unit === 'lb', weight = latestWeight(), inches = p.height ? Math.round(p.height / IN) : null;
+/** Birthday, height and weight. The welcome screens ask for them too. */
+export function bodyFields() {
+  const p = state.settings.profile, { unit } = state.settings, lb = unit === 'lb', weight = latestWeight(), inches = p.height ? Math.round(p.height / IN) : null;
   const num = (label, name, value, mode = 'decimal') => `<label>${label}<input name="${name}" inputmode="${mode}" autocomplete="off" value="${value ?? ''}"></label>`;
-  return `<h2>Your profile</h2><form>
-    <label>Name<input name="name" maxlength="40" autocomplete="off" value="${esc(p.name)}"></label>
-    <label>Birthday<input type="date" name="birthday" value="${esc(p.birthday)}"></label>
+  return `<label>Birthday<input type="date" name="birthday" value="${esc(p.birthday)}"></label>
     <div class="row">${lb ? num('Feet', 'feet', inches && Math.floor(inches / 12), 'numeric') + num('Inches', 'inches', inches && inches % 12) : num('Height (cm)', 'cm', p.height && Math.round(p.height))}
-    ${num(`Weight (${state.settings.unit})`, 'weight', weight && convert(weight.weight, weight.unit, state.settings.unit))}</div>
+    ${num(`Weight (${unit})`, 'weight', weight && convert(weight.weight, weight.unit, unit))}</div>`;
+}
+
+export const profileForm = () => `<h2>Your profile</h2><form>
+    <label>Name<input name="name" maxlength="40" autocomplete="off" value="${esc(state.settings.profile.name)}"></label>
+    ${bodyFields()}
     <p>Fill in only what you want. This stays on your phone and in backups you export.</p>
     <div class="stack"><button class="btn primary">Save</button><button type="button" class="btn" data-value="">Cancel</button></div></form>`;
-}
 
 /** Turn the form into {profile, weight}; weight is only there if it changed. Throws with a message to show if something can't be right. */
 export function readProfile(form, parseNum) {

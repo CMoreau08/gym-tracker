@@ -52,7 +52,7 @@ export function sheet(html, { full = false, setup } = {}) {
     const close = v => { result = v; d.close(); };
     d.addEventListener('close', () => { d.remove(); resolve(result); });
     d.addEventListener('click', e => {
-      if (e.target === d) return close(null);
+      if (e.target === d && !full) return close(null); // a tap outside; a full page has no outside
       const b = e.target.closest('[data-value]');
       if (b) close(b.dataset.value);
     });

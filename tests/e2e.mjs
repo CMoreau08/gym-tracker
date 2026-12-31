@@ -14,7 +14,7 @@ const browser = await chromium.launch();
 const errors = [];
 let page, ctx;
 
-async function fresh(opts = {}) {
+async function fresh({ welcome = false, ...opts } = {}) {
   await ctx?.close();
   ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, acceptDownloads: true, ...opts });
   page = await ctx.newPage();
@@ -22,6 +22,7 @@ async function fresh(opts = {}) {
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await page.goto(URL_);
+  if (!welcome) { await page.getByRole('button', { name: 'Skip setup' }).click(); await page.locator('dialog').waitFor({ state: 'detached' }); }
 }
 const tap = name => page.getByRole('button', { name, exact: true }).first().click();
 const tab = async name => {
@@ -45,6 +46,49 @@ const cards = n => page.waitForFunction(x => location.hash === '#/history' && do
 const step = async (name, fn) => { await fn(); console.log('ok -', name); };
 
 try {
+  await step('the first open asks a few questions, once', async () => {
+    await fresh({ welcome: true });
+    const d = page.locator('dialog'), pick = name => choose(d.getByRole('radio', { name, exact: true }));
+    await see('1 of 3');
+    await shot('welcome1');
+    await page.mouse.click(5, 840);
+    assert.equal(await d.count(), 1, 'a stray tap does not skip it');
+    await d.getByLabel("What's your name?").fill('<b>Al</b>');
+    await pick('Kilograms, cm');
+    await tap('Next');
+    await see('2 of 3');
+    await d.getByLabel('Height (cm)').fill('9'); await tap('Next'); await see('Check your height');
+    await d.getByLabel('Height (cm)').fill('180'); await d.getByLabel('Weight (kg)').fill('80'); await d.getByLabel('Birthday').fill('2000-01-01');
+    await pick('Female');
+    await shot('welcome2');
+    await overflow('welcome');
+    await tap('Next');
+    await see('3 of 3');
+    await page.reload(); // closed part way
+    await page.locator('main h1').waitFor();
+    await page.waitForTimeout(200);
+    assert.equal(await d.count(), 1, 'picks up again');
+    assert.equal(await d.getByLabel("What's your name?").inputValue(), '<b>Al</b>');
+    await tap('Next'); await see('2 of 3');
+    assert.equal(await d.getByLabel('Weight (kg)').inputValue(), '80');
+    await tap('Back'); await see('1 of 3'); await tap('Next'); await see('2 of 3'); await tap('Next'); await see('3 of 3');
+    await pick('Heavy'); await d.getByLabel('Workouts a week').selectOption('3'); await pick('Green');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), 'green', 'previewed');
+    await shot('welcome3');
+    await tap('Done');
+    await d.waitFor({ state: 'detached' });
+    await tab('Profile');
+    await see('<b>Al</b>'); await see('180 cm'); await see('80 kg'); await see('0 of 3 workouts this week. 3 to go.');
+    await see('All entries (1)');
+    await tab('Settings');
+    await page.locator('main [name=figure]').first().waitFor({ state: 'attached' });
+    assert.deepEqual(await page.locator('main :checked').evaluateAll(els => els.map(e => e.value).filter(v => ['kg', 'female', 'strength', 'green'].includes(v)).sort()), ['female', 'green', 'kg', 'strength']);
+    await page.reload();
+    await page.locator('main h1').waitFor();
+    await page.waitForTimeout(200);
+    assert.equal(await d.count(), 0, 'never asked again');
+  });
+
   await fresh();
 
   await step('log a workout', async () => {
@@ -640,6 +684,32 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), 'green', 'the look comes back too');
     await tab('History');
     await cards(3);
+  });
+
+  await step('restore a backup from the first screen, and the iPhone tip', async () => {
+    await fresh({ welcome: true });
+    await see('1 of 3');
+    assert.equal(await page.locator('.tip').count(), 0, 'only for Safari on an iPhone');
+    await page.addInitScript(() => { navigator.standalone = false; });
+    await page.reload();
+    await see('Add this to your home screen first.');
+    await overflow('welcome tip');
+    await shot('welcometip');
+    const file = page.locator('dialog input[type=file]');
+    await file.setInputFiles(join(tmp, 'bad.json'));
+    await see(/isn't a gym tracker backup/);
+    await tap('OK');
+    await see('1 of 3');
+    await file.setInputFiles(join(tmp, 'backup.json'));
+    await see(/3 workouts/);
+    await tap('Replace');
+    await page.locator('dialog').first().waitFor({ state: 'detached' });
+    await tab('History');
+    await cards(3);
+    await page.reload();
+    await cards(3);
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('dialog').count(), 0);
   });
 
   await step('delete a workout', async () => {

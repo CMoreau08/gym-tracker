@@ -86,7 +86,7 @@ function lighter(s, share) {
 
 const saveGoal = goal => saveSettings({ liftGoals: [...state.settings.liftGoals.filter(g => g.id !== goal.id), goal] });
 /** One entry a day: logging again the same day replaces it. */
-const logWeight = entry => saveSettings({ weights: [...state.settings.weights.filter(w => w.day !== entry.day), entry].sort((a, b) => a.day.localeCompare(b.day)) });
+export const logWeight = entry => saveSettings({ weights: [...state.settings.weights.filter(w => w.day !== entry.day), entry].sort((a, b) => a.day.localeCompare(b.day)) });
 
 async function shareFile(file, share = true) {
   // Home-screen apps on iPhone can't download files, so they always need the share sheet.
@@ -354,11 +354,15 @@ export const actions = {
   },
 };
 
+/** Resolves true if it was imported. */
 export async function importFile(file) {
   let data;
-  try { data = parseBackup(await file.text()); } catch (e) { return ask("Can't import", e.message, [['OK', '']]); }
+  try { data = parseBackup(await file.text()); } catch (e) { await ask("Can't import", e.message, [['OK', '']]); return false; }
   const n = data.workouts.length;
   const a = await ask('Replace everything?', `This backup has ${n} ${n === 1 ? 'workout' : 'workouts'}. It replaces everything in the app now (${state.workouts.length} in your history).`,
     [['Replace', 'yes', 'danger'], ['Cancel', '']]);
-  if (a === 'yes' && await importAll(data)) { toast('Backup imported'); render(); }
+  if (a !== 'yes' || !await importAll(data)) return false;
+  toast('Backup imported');
+  render();
+  return true;
 }

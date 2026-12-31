@@ -12,6 +12,7 @@ import { parseNum, distUnitFor } from './units.js';
 import { series, volume } from './stats.js';
 import { drawChart } from './chart.js';
 import { getRest, remaining, stopRest, chime, play, keepAwake } from './timer.js';
+import { isNew, welcome } from './welcome.js';
 import { setWeekStart } from './period.js';
 import { startUpdates, applyUpdate } from './update.js';
 import { fmtClock, fmtVolume } from './ui.js';
@@ -130,6 +131,7 @@ try {
   render();
   setInterval(tick, 250);
   navigator.storage?.persist?.(); // ask the phone not to clear our data
+  if (isNew()) welcome().then(render);
 } catch (e) {
   console.error(e);
   main.innerHTML = "<h1>Can't open your data</h1><p>This browser may be in private mode, or out of storage. Close the app and try again.</p>";

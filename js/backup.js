@@ -29,7 +29,7 @@ const OPTIONAL = {
   notes: x => x !== null && typeof x === 'object' && !Array.isArray(x) && Object.values(x).every(v => typeof v === 'string'),
   weights: x => all(x, w => isDay(w.day) && num(w.weight) && unit(w.unit)),
   liftGoals: x => all(x, g => str(g.id) && str(g.exerciseId) && num(g.weight) && g.weight > 0 && unit(g.unit) && Number.isInteger(g.reps) && g.reps > 0 && (g.date === '' || isDay(g.date))),
-  style: oneOf('strength', 'muscle', 'endurance'), suggest: oneOf(true, false), askRir: oneOf(true, false),
+  style: oneOf('strength', 'muscle', 'endurance'), suggest: oneOf(true, false), askRir: oneOf(true, false), welcomed: oneOf(true, false),
   starred: x => all(x, str), profile: x => isProfile(x),
 };
 

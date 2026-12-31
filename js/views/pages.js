@@ -142,7 +142,7 @@ export function exerciseView(id) {
       ${inUse(id) ? '' : '<button class="btn danger" data-act="deleteExercise">Delete</button>'}</div>` : ''}</div>`;
 }
 
-const ACCENTS = [['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['orange', 'Orange'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple']];
+export const ACCENTS = [['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['orange', 'Orange'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple']];
 
 export function settingsView(lastExport) {
   const { unit, rest, figure, theme, accent, sound, autoRest, sets, weekStart, style, suggest, askRir } = state.settings, n = state.workouts.length;
