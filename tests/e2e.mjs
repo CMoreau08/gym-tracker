@@ -1,0 +1,222 @@
+// Drives the real app in Chromium at phone size. Screenshots go to $SHOTS if set.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFile, readdir, writeFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { serve } from './serve.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const server = await serve(0);
+const URL_ = `http://localhost:${server.address().port}/`;
+const tmp = await mkdtemp(join(tmpdir(), 'gym-'));
+const browser = await chromium.launch();
+const errors = [];
+let page, ctx;
+
+async function fresh(opts = {}) {
+  await ctx?.close();
+  ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, acceptDownloads: true, ...opts });
+  page = await ctx.newPage();
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(URL_);
+}
+const tap = name => page.getByRole('button', { name, exact: true }).first().click();
+const tab = name => page.getByRole('navigation').getByRole('link', { name }).click();
+const see = text => page.getByText(text).first().waitFor();
+const w = n => page.getByLabel('Weight').nth(n);
+const r = n => page.getByLabel('Reps').nth(n);
+const check = n => page.locator('.check').nth(n).click();
+const shot = name => process.env.SHOTS && page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) });
+const overflow = async where => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `sideways scroll: ${where}`);
+const add = async name => { await tap('Add exercise'); await page.getByPlaceholder('Search exercises').fill(name); await page.locator('dialog .pick').first().click(); };
+const step = async (name, fn) => { await fn(); console.log('ok -', name); };
+
+try {
+  await fresh();
+
+  await step('log a workout', async () => {
+    await tap('Start empty workout');
+    await add('bench press barbell');
+    await see('Bench Press (Barbell)');
+    await w(0).fill('135'); await check(0);
+    await see('Enter reps first');
+    await r(0).fill('8'); await check(0);
+    await page.locator('#rest').waitFor();
+    assert.match(await page.locator('#rest').innerText(), /1:(30|29|28)/);
+    await w(1).fill('62,5'); await r(1).fill('8');
+  });
+
+  await step('a reload mid-workout loses nothing', async () => {
+    await page.reload();
+    assert.equal(await w(0).inputValue(), '135');
+    assert.equal(await w(1).inputValue(), '62.5');
+    assert.equal(await page.locator('.set.done').count(), 1);
+    await page.locator('#rest').waitFor();
+    await shot('active');
+    await overflow('active');
+  });
+
+  await step('rest timer follows the clock, not ticks', async () => {
+    await page.evaluate(() => { const k = 'gym.rest', v = JSON.parse(localStorage[k]); v.endAt = Date.now() + 41000; localStorage[k] = JSON.stringify(v); });
+    await page.reload();
+    assert.match(await page.locator('#rest').innerText(), /0:(41|40|39)/);
+    await page.evaluate(() => { const k = 'gym.rest', v = JSON.parse(localStorage[k]); v.endAt = Date.now() - 60000; localStorage[k] = JSON.stringify(v); });
+    await page.reload();
+    await see('Bench Press (Barbell)');
+    assert.equal(await page.locator('#rest').count(), 0);
+  });
+
+  await step('finishing saves only checked sets', async () => {
+    await tap('Finish');
+    await see(/unchecked/);
+    await page.locator('dialog').getByRole('button', { name: 'Finish' }).click();
+    await see('135 lb × 8');
+    assert.equal(await page.getByText('62.5').count(), 0);
+  });
+
+  await step('repeat shows last time and prefills it; a better set is a record', async () => {
+    await tap('Repeat');
+    assert.equal(await page.locator('.last').first().innerText(), '135 × 8');
+    assert.equal(await w(0).inputValue(), '135');
+    await w(0).fill('145'); await check(0);
+    await tap('Add set'); await check(1);
+    await tap('Finish');
+    await see('145 lb × 8');
+    assert.equal(await page.locator('.pr').count(), 1);
+    await shot('detail');
+  });
+
+  await step('edit a past workout', async () => {
+    await tap('Edit');
+    await r(1).fill('6');
+    await page.getByLabel('Workout name').fill('Push Day');
+    await page.getByLabel('Minutes').fill('45');
+    await tap('Save');
+    await see('145 lb × 6');
+    await see(/45 min/);
+  });
+
+  await step('save as a routine, start it, discard it', async () => {
+    await tap('Save as routine');
+    await tab('Workout');
+    await see('Push Day');
+    await shot('home');
+    await page.locator('.routine').getByRole('button', { name: 'Start' }).click();
+    assert.equal(await page.locator('.set').count(), 2);
+    await tap('Discard workout');
+    await page.locator('dialog').getByRole('button', { name: 'Discard' }).click();
+    await tap('Start empty workout');
+    await tap('Finish');
+    await see(/Nothing is checked/);
+    await page.locator('dialog').getByRole('button', { name: 'Discard' }).click();
+    await page.getByRole('button', { name: 'Start empty workout' }).waitFor();
+  });
+
+  await step('build a routine by hand', async () => {
+    await tap('New routine');
+    await page.getByLabel('Routine name').fill('Leg Day');
+    await add('squat barbell'); await add('leg press');
+    await tap('More sets');
+    await tap('Save');
+    await see('Leg Day');
+    await page.locator('.routine', { hasText: 'Leg Day' }).getByRole('button', { name: 'Start' }).click();
+    assert.equal(await page.locator('.set').count(), 7);
+    await tab('Workout');
+    await see('Workout in progress');
+    await tap('Resume');
+    await tap('Discard workout');
+    await page.locator('dialog').getByRole('button', { name: 'Discard' }).click();
+  });
+
+  await step('custom exercise names are shown literally', async () => {
+    await tab('Exercises');
+    await tap('New exercise');
+    await page.locator('dialog').getByLabel('Name').fill('<img src=x onerror=alert(1)> Press');
+    await page.locator('dialog').getByRole('button', { name: 'Save' }).click();
+    await see('<img src=x onerror=alert(1)> Press');
+    assert.equal(await page.locator('main img').count(), 0);
+    await page.getByPlaceholder('Search exercises').fill('');
+    await shot('exercises');
+  });
+
+  await step('progress and units', async () => {
+    await tab('Exercises');
+    await page.getByPlaceholder('Search exercises').fill('bench press barbell');
+    await page.locator('main .pick').first().click();
+    await page.locator('svg.chart').waitFor();
+    await see('145 lb × 8');
+    await overflow('exercise');
+    await tab('Settings');
+    await page.getByRole('radio', { name: 'kg' }).check({ force: true });
+    await shot('settings');
+    await tab('History');
+    await see('65.8 kg × 8');
+    await shot('history');
+    await tab('Settings');
+    await page.getByRole('radio', { name: 'lb' }).check({ force: true });
+    await tab('History');
+    await see('145 lb × 8');
+  });
+
+  await step('export, wipe, import', async () => {
+    await tab('Settings');
+    const [dl] = await Promise.all([page.waitForEvent('download'), tap('Export')]);
+    const file = join(tmp, 'backup.json');
+    await dl.saveAs(file);
+    await writeFile(join(tmp, 'bad.json'), '{"hello":1}');
+    const choose = async f => { const [c] = await Promise.all([page.waitForEvent('filechooser'), tap('Import')]); await c.setFiles(f); };
+    await choose(join(tmp, 'bad.json'));
+    await see(/isn't a gym tracker backup/);
+    await tab('History');
+    assert.equal(await page.locator('.card').count(), 2);
+    await fresh();
+    await tab('Settings');
+    await choose(file);
+    await see(/2 workouts/);
+    await tap('Replace');
+    await tab('History');
+    await see('Push Day');
+    assert.equal(await page.locator('.card').count(), 2);
+  });
+
+  await step('delete a workout', async () => {
+    await page.locator('.card').first().click();
+    await tap('Delete');
+    await page.locator('dialog').getByRole('button', { name: 'Delete' }).click();
+    await page.locator('.card').first().waitFor();
+    assert.equal(await page.locator('.card').count(), 1);
+  });
+
+  await step('every shipped file is cached for offline use', async () => {
+    const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+    const files = (await readdir(new URL('../js', import.meta.url), { recursive: true })).filter(f => f.endsWith('.js'));
+    for (const f of [...files.map(x => `js/${x}`), 'styles.css', 'manifest.webmanifest']) assert.ok(sw.includes(`'${f}'`), `${f} missing from sw.js`);
+  });
+
+  await step('works offline', async () => {
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await ctx.setOffline(true);
+    server.closeAllConnections(); await new Promise(res => server.close(res));
+    await page.goto(URL_);
+    await tap('Start empty workout');
+    await add('pull up');
+    await r(0).fill('10'); await check(0);
+    await tap('Finish');
+    await page.locator('dialog').getByRole('button', { name: 'Finish' }).click();
+    await see('10 reps');
+  });
+
+  assert.deepEqual(errors, []);
+  console.log('all passed');
+} catch (e) {
+  await page.screenshot({ path: join(tmp, 'failure.png') }).catch(() => {});
+  console.error(e.message, '\nconsole errors:', errors, '\nscreenshot:', join(tmp, 'failure.png'));
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  if (server.listening) { server.closeAllConnections(); server.close(); }
+}
