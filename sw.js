@@ -1,6 +1,6 @@
 // Serves the whole app from the phone, so it works with no signal.
 // Change VERSION whenever any file below changes, or phones keep the old copy.
-const VERSION = 'gym-6';
+const VERSION = 'gym-7';
 const FILES = [
   './', 'styles.css', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

@@ -74,6 +74,10 @@ main:has(.topbar) { padding-top: 0; }
 .pr { color: var(--link); font-weight: 700; font-size: .875rem; white-space: nowrap; }
 .search select { flex: 0 0 112px; }
 .pick { display: flex; width: 100%; min-height: 52px; align-items: center; justify-content: space-between; gap: 12px; text-align: left; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pick b { font-weight: inherit; } .pick span small { display: block; } .suggested .pick b { font-weight: 600; }
+.starrow { display: flex; align-items: center; border-bottom: 1px solid var(--line); } .starrow .pick { flex: 1; min-width: 0; border: 0; }
+.star { flex: none; display: grid; place-items: center; margin-right: -10px; }
+.star svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; } .star[aria-pressed=true] { color: var(--series); } .star[aria-pressed=true] svg { fill: currentColor; }
 .pick small { color: var(--dim); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; margin: 16px 0; }
 .stats dt { color: var(--dim); font-size: .8125rem; } .stats dd { margin: 0; font-weight: 700; }

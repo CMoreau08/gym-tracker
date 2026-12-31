@@ -24,7 +24,8 @@ export function parseBackup(text) {
   if (d.version !== 1) throw new Error('That backup was made by a newer version of this app.');
   if (!all(d.workouts, isWorkout) || !all(d.routines, isRoutine) || !all(d.exercises, isExercise)
     || !unit(d.settings?.unit) || !num(d.settings?.rest)
-    || ![undefined, 'male', 'female'].includes(d.settings.figure))
+    || ![undefined, 'male', 'female'].includes(d.settings.figure)
+    || (d.settings.starred !== undefined && !all(d.settings.starred, str)))
     throw new Error('That backup is damaged, so nothing was imported.');
   const { workouts, routines, exercises, settings } = d;
   return { workouts, routines, exercises, settings };

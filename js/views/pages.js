@@ -1,7 +1,7 @@
 import { state, exercise, allExercises, inUse } from '../state.js';
 import { esc, fmtDate, fmtLength, fmtSet, fmtVolume } from '../ui.js';
 import { MUSCLES, search } from '../exercises.js';
-import { records, prKeys, series, volume } from '../stats.js';
+import { records, prKeys, series, volume, mostUsed, exerciseTotals } from '../stats.js';
 import { e1rm } from '../units.js';
 import { muscleLevels } from '../muscles.js';
 import { bodyMap } from '../body.js';
@@ -58,27 +58,51 @@ export function workoutView(id) {
     <button class="btn danger wide" data-act="deleteWorkout">Delete</button></div>`;
 }
 
-export const exerciseList = (query, muscle) => search(allExercises(), query, muscle)
-  .map(e => `<button class="pick" data-pick="${esc(e.id)}"><span>${esc(e.name)}</span><small>${e.muscle}</small></button>`).join('')
-  || '<p class="empty">No match. You can add it with New exercise.</p>';
+const NO_MATCH = '<p class="empty">No match. You can add it with New exercise.</p>';
+const row = (e, detail = '') => `<button class="pick" data-pick="${esc(e.id)}"><span><b>${esc(e.name)}</b>${detail ? `<small>${detail}</small>` : ''}</span><small>${e.muscle}</small></button>`;
+export const exerciseList = (query, muscle) => search(allExercises(), query, muscle).map(e => row(e)).join('') || NO_MATCH;
+
+const starButton = ({ id, name }) => `<button class="icon star" data-act="star" data-id="${esc(id)}" aria-label="Star ${esc(name)}" aria-pressed="${state.settings.starred.includes(id)}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button>`;
+
+/** The exercises tab: everything can be starred, and starred then most used exercises come first until you search. */
+export function exerciseTab(query, muscle) {
+  const all = allExercises(), { starred, unit } = state.settings;
+  const line = (e, detail) => `<div class="starrow">${row(e, detail)}${starButton(e)}</div>`;
+  const list = search(all, query, muscle).map(e => line(e)).join('') || NO_MATCH;
+  if (query.trim() || muscle) return list;
+  const known = id => all.some(e => e.id === id), stars = all.filter(e => starred.includes(e.id));
+  const often = mostUsed(state.workouts, Date.now()).filter(id => known(id) && !starred.includes(id)).slice(0, 5).map(exercise);
+  const detail = e => {
+    const n = exerciseTotals(state.workouts, e.id, unit).workouts;
+    if (!n) return 'Not logged yet';
+    return `${n} workout${n === 1 ? '' : 's'}, best ${fmtSet(best(state.workouts.flatMap(w => w.exercises.filter(x => x.exerciseId === e.id).flatMap(x => x.sets))), unit)}`;
+  };
+  return `<section class="suggested"><h2 class="month">Suggested</h2>
+    ${[...stars, ...often].map(e => line(e, detail(e))).join('') || '<p>Star an exercise to keep it here. The ones you do most will show up too.</p>'}</section>
+    <h2 class="month">All exercises</h2>${list}`;
+}
 
 export const searchBar = () => `<div class="row search">
   <input type="search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off">
   <select aria-label="Muscle"><option value="">All</option>${MUSCLES.map(m => `<option>${m}</option>`).join('')}</select></div>`;
 
 export const exercisesView = () => `<div class="section"><h1>Exercises</h1><button class="btn quiet" data-act="newExercise">New exercise</button></div>
-  ${searchBar()}<div class="results">${exerciseList('', '')}</div>`;
+  ${searchBar()}<div class="results">${exerciseTab('', '')}</div>`;
 
 export function exerciseView(id) {
   const ex = exercise(id), { unit } = state.settings;
   const r = records(state.workouts, id), s = series(state.workouts, id, unit), prs = prKeys(state.workouts);
   const sessions = newest(state.workouts.filter(w => w.exercises.some(e => e.exerciseId === id)));
   const oneRm = s.points.length ? Math.max(...s.points.map(p => p.value)) : 0;
+  const t = exerciseTotals(state.workouts, id, unit);
   const stat = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
-  return `${back('#/exercises', 'Exercises')}<div data-id="${esc(id)}"><h1>${esc(ex.name)}</h1><p>${ex.muscle}</p>
+  return `${back('#/exercises', 'Exercises')}<div data-id="${esc(id)}"><div class="section"><h1>${esc(ex.name)}</h1>${starButton({ id, name: ex.name })}</div><p>${ex.muscle}</p>
     ${sessions.length ? `<dl class="stats">
       ${r.weight ? stat('Heaviest', fmtSet(r.weight, unit)) + stat('Est. 1-rep max', `${oneRm} ${unit}`) : ''}
-      ${r.reps ? stat('Most reps', fmtSet(r.reps, unit)) : ''}</dl>
+      ${r.reps ? stat('Most reps', fmtSet(r.reps, unit)) : ''}
+      ${stat('Workouts', t.workouts)}${stat('Sets', t.sets.toLocaleString())}${stat('Reps', t.reps.toLocaleString())}
+      ${t.volume ? stat('Total volume', fmtVolume(t.volume, unit)) : ''}${stat('Last done', fmtDate(t.last))}</dl>
     ${s.points.length ? `<section class="block"><h2>${s.metric === 'e1rm' ? 'Estimated 1-rep max' : 'Most reps in a set'}</h2><div id="chart"></div></section>` : ''}
     <h2 class="month">Every session</h2>
     ${sessions.map(w => `<a class="block session" href="#/history/${esc(encodeURIComponent(w.id))}"><h3>${fmtDate(w.startedAt)}</h3><ol class="sets">

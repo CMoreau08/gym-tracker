@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseNum, convert, e1rm } from '../js/units.js';
 import { BUILTIN, MUSCLES, search } from '../js/exercises.js';
 import { start, newSets, finish, toRoutine } from '../js/workout.js';
-import { lastSets, records, prKeys, series } from '../js/stats.js';
+import { lastSets, records, prKeys, series, mostUsed, exerciseTotals } from '../js/stats.js';
 import { makeBackup, parseBackup } from '../js/backup.js';
 
 const S = (weight, reps, unit = 'lb', done = true) => ({ weight, reps, unit, done });
@@ -147,4 +147,26 @@ test('damaged or foreign backups are refused with a readable message', () => {
     mut(d => { d.exercises[0].name = 5; }), mut(d => { d.routines[0].exercises = [null]; }),
     mut(d => { d.settings.unit = 'x'; })];
   for (const t of bad) assert.throws(() => parseBackup(t), /backup/i, t.slice(0, 60));
+});
+
+const DAY = 86400000, used = (t, ...ids) => ({ id: `u${t}`, name: 'W', startedAt: t, endedAt: t + 1,
+  exercises: ids.map(exerciseId => ({ exerciseId, sets: [{ weight: 100, reps: 5, unit: 'lb', done: true }] })) });
+
+test('most used counts workouts, and recent habits beat old ones', () => {
+  const now = 1000 * DAY;
+  const old = [1, 2, 3, 4].map(i => used(now - (200 + i) * DAY, 'old')), recent = [used(now - DAY, 'a', 'b', 'a'), used(now - 2 * DAY, 'b')];
+  assert.deepEqual(mostUsed([...old, ...recent], now), ['b', 'a', 'old']);
+  assert.deepEqual(mostUsed([], now), []);
+});
+
+test('exercise totals', () => {
+  const h = [used(5, 'a', 'b', 'a'), used(9, 'a'), used(20, 'b')];
+  assert.deepEqual(exerciseTotals(h, 'a', 'lb'), { workouts: 2, sets: 3, reps: 15, volume: 1500, last: 9 });
+});
+
+test('backups keep starred exercises, accept old ones without any, and reject nonsense', () => {
+  const make = settings => makeBackup({ workouts: [], routines: [], exercises: [], settings: { unit: 'lb', rest: 90, ...settings } });
+  assert.deepEqual(parseBackup(make({ starred: ['squat-barbell'] })).settings.starred, ['squat-barbell']);
+  assert.equal(parseBackup(make({})).settings.starred, undefined);
+  for (const starred of ['x', [1], null]) assert.throws(() => parseBackup(make({ starred })), /damaged/);
 });

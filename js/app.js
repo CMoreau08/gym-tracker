@@ -1,7 +1,7 @@
 import { state, loadState, saveSettings } from './state.js';
 import { actions, changed, importFile, wireSearch } from './actions.js';
 import { editorView } from './views/editor.js';
-import { homeView, historyView, workoutView, exercisesView, exerciseView, settingsView } from './views/pages.js';
+import { homeView, historyView, workoutView, exercisesView, exerciseTab, exerciseView, settingsView } from './views/pages.js';
 import { statsView, drawStats } from './views/stats.js';
 import { reviewView } from './views/review.js';
 import { parseNum } from './units.js';
@@ -26,7 +26,7 @@ export function render() {
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
   const tab = { active: 'workout', routine: 'workout', review: 'workout', edit: 'history', exercise: 'exercises' }[view] ?? view;
   document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.hash === `#/${tab}` ? 'page' : 'false'));
-  if (view === 'exercises') wireSearch(main, x => go(`#/exercise/${encodeURIComponent(x)}`));
+  if (view === 'exercises') wireSearch(main, x => go(`#/exercise/${encodeURIComponent(x)}`), exerciseTab);
   const chart = document.getElementById('chart');
   if (chart) {
     const s = series(state.workouts, id, state.settings.unit);

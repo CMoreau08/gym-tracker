@@ -1,5 +1,5 @@
 // What each button does. Keys match data-act in the views.
-import { state, exercise, allExercises, save, destroy, saveActive, importAll } from './state.js';
+import { state, exercise, allExercises, save, destroy, saveActive, saveSettings, importAll } from './state.js';
 import { start, newSets, finish, toRoutine, newId } from './workout.js';
 import { trainingDay } from './period.js';
 import { MUSCLES } from './exercises.js';
@@ -17,9 +17,9 @@ export function changed() {
   if (mode() === 'active') saveActive();
 }
 
-export function wireSearch(root, onPick) {
+export function wireSearch(root, onPick, list = exerciseList) {
   const q = root.querySelector('[type=search]'), m = root.querySelector('select'), out = root.querySelector('.results');
-  const update = () => { out.innerHTML = exerciseList(q.value, m.value); };
+  const update = () => { out.innerHTML = list(q.value, m.value); };
   q.addEventListener('input', update);
   m.addEventListener('change', update);
   out.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) onPick(b.dataset.pick); });
@@ -194,6 +194,16 @@ export const actions = {
       && await destroy('routines', r.id)) render();
   },
 
+  async star(el) {
+    const id = idOf(el), { starred } = state.settings, inList = el.closest('.results'), part = el.closest('.suggested') ? '.suggested ' : '.results > ';
+    await saveSettings({ starred: starred.includes(id) ? starred.filter(x => x !== id) : [...starred, id] });
+    if (!inList) return render();
+    // Redraw the list but keep the search, and keep the row under the thumb as the section above it grows or shrinks.
+    const y = el.getBoundingClientRect().top;
+    document.querySelector('main [type=search]').dispatchEvent(new Event('input'));
+    const now = document.querySelector(`${part}.starrow [data-act=star][data-id="${CSS.escape(id)}"]`);
+    if (now) { now.focus({ preventScroll: true }); scrollBy(0, now.getBoundingClientRect().top - y); }
+  },
   async newExercise() { const ex = await exerciseForm(); if (ex) go(`#/exercise/${encodeURIComponent(ex.id)}`); },
   async editExercise(el) { if (await exerciseForm(exercise(idOf(el)))) render(); },
   async deleteExercise(el) {

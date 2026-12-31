@@ -253,6 +253,37 @@ try {
     assert.equal(await tile('Workouts'), '2');
   });
 
+  await step('star exercises, and see suggested ones first', async () => {
+    const top = () => page.locator('.suggested .pick b').allInnerTexts();
+    const star = name => page.getByRole('button', { name: `Star ${name}`, exact: true });
+    const starred = name => page.getByRole('button', { name: `Star ${name}`, exact: true, pressed: true });
+    await tab('Exercises');
+    await see('Suggested');
+    assert.deepEqual(await top(), ['Bench Press (Barbell)'], 'the one we have logged');
+    await see('2 workouts, best 145 lb × 8');
+    await star('Squat (Barbell)').click();
+    await page.waitForFunction(() => document.querySelectorAll('.suggested .pick').length === 2);
+    assert.deepEqual(await top(), ['Squat (Barbell)', 'Bench Press (Barbell)'], 'starred come first');
+    await overflow('exercises');
+    await page.getByPlaceholder('Search exercises').fill('deadlift');
+    assert.equal(await page.locator('.suggested').count(), 0, 'searching shows only matches');
+    await star('Deadlift (Barbell)').click();
+    await starred('Deadlift (Barbell)').waitFor();
+    assert.equal(await page.getByPlaceholder('Search exercises').inputValue(), 'deadlift', 'starring keeps the search');
+    await star('Deadlift (Barbell)').click();
+    await page.getByPlaceholder('Search exercises').fill('');
+    await page.locator('.suggested .pick', { hasText: 'Bench Press' }).click();
+    await see('Total volume');
+    await see('3,110 lb');
+    await star('Bench Press (Barbell)').click();
+    await starred('Bench Press (Barbell)').waitFor();
+    await page.reload();
+    await starred('Bench Press (Barbell)').waitFor();
+    await tab('Exercises');
+    await see('Suggested');
+    assert.deepEqual(await top(), ['Bench Press (Barbell)', 'Squat (Barbell)']);
+  });
+
   await step('export, wipe, import', async () => {
     await tab('Settings');
     const [dl] = await Promise.all([page.waitForEvent('download'), tap('Export')]);
@@ -272,6 +303,11 @@ try {
     await tap('Replace');
     await tab('History');
     await see('Push Day');
+    await cards(2);
+    await tab('Exercises');
+    await see('Suggested');
+    assert.equal(await page.locator('.suggested .star[aria-pressed=true]').count(), 2, 'stars come back from a backup');
+    await tab('History');
     await cards(2);
   });
 

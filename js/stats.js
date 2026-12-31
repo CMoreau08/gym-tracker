@@ -65,3 +65,19 @@ export function volume(workout, unit) {
 
 export const previousLike = (history, workout) =>
   byTime(history).filter(w => w.startedAt < workout.startedAt && w.name === workout.name).at(-1) ?? null;
+
+/** Exercise ids by how many workouts they were in: the last 90 days first, then all time to break ties. */
+export function mostUsed(history, now) {
+  const count = new Map();
+  for (const w of history) for (const id of new Set(w.exercises.map(e => e.exerciseId))) {
+    const c = count.get(id) ?? { recent: 0, all: 0 };
+    count.set(id, { recent: c.recent + (now - w.startedAt < 90 * 86400000), all: c.all + 1 });
+  }
+  return [...count].sort(([, a], [, b]) => b.recent - a.recent || b.all - a.all).map(([id]) => id);
+}
+
+export function exerciseTotals(history, id, unit) {
+  const mine = history.filter(w => setsOf(w, id).length), sets = mine.flatMap(w => setsOf(w, id));
+  return { workouts: mine.length, sets: sets.length, reps: sets.reduce((n, s) => n + (s.reps ?? 0), 0),
+    volume: volume({ exercises: [{ sets }] }, unit), last: Math.max(...mine.map(w => w.startedAt)) };
+}
