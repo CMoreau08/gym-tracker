@@ -1,8 +1,8 @@
 // The profile tab: your details, a calendar of days trained, then the stats.
 import { state } from '../state.js';
-import { esc, fmtHeight, fmtDate } from '../ui.js';
+import { esc, fmtHeight } from '../ui.js';
 import { convert } from '../units.js';
-import { ageOn, monthGrid } from '../period.js';
+import { ageOn, monthGrid, range, inRange, timeSince } from '../period.js';
 import { statsView } from './stats.js';
 
 const IN = 2.54;
@@ -14,12 +14,20 @@ function details() {
     age !== null && ['Age', age],
     p.height && ['Height', fmtHeight(p.height, unit)],
     p.weight && ['Weight', `${convert(p.weight, p.unit, unit)} ${unit}`],
-    Number.isFinite(first) && ['Training since', fmtDate(first, { month: 'short', year: 'numeric' })],
+    Number.isFinite(first) && ['Member for', timeSince(first, Date.now())],
   ].filter(Boolean);
   const empty = !p.name && age === null && !p.height && !p.weight;
   return `<div class="section"><h1>${esc(p.name) || 'Profile'}</h1>${empty ? '' : '<button class="btn quiet" data-act="editProfile">Edit</button>'}</div>
     ${facts.length ? `<dl class="stats profile">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
     ${empty ? '<p>Add your age, height and weight.</p><button class="btn wide" data-act="editProfile">Set up profile</button>' : ''}`;
+}
+
+function weeklyGoal() {
+  const { goal } = state.settings, now = Date.now(), done = inRange(state.workouts, range('week', 0, now)).length;
+  return `<section class="block goal"><label class="section"><h2>Weekly goal</h2><select name="goal"><option value="">None</option>${[1, 2, 3, 4, 5, 6, 7].map(n =>
+    `<option value="${n}" ${n === goal ? 'selected' : ''}>${n} workout${n > 1 ? 's' : ''}</option>`).join('')}</select></label>
+    ${goal ? `<div class="pips">${Array.from({ length: goal }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</div>
+      <p>${done >= goal ? 'Goal reached: ' : ''}${done} of ${goal} workout${goal > 1 ? 's' : ''} this week.${done < goal ? ` ${goal - done} to go.` : ''}</p>` : '<p>Pick how many workouts you want to do each week.</p>'}</section>`;
 }
 
 function calendar() {
@@ -35,7 +43,7 @@ function calendar() {
     <p>${trained ? `Trained on ${trained} day${trained > 1 ? 's' : ''}. Tap one to see its stats.` : 'No workouts this month.'}</p></section>`;
 }
 
-export const profileView = () => `${details()}${calendar()}${statsView()}`;
+export const profileView = () => `${details()}${weeklyGoal()}${calendar()}${statsView()}`;
 
 export function profileForm() {
   const p = state.settings.profile, lb = state.settings.unit === 'lb', inches = p.height ? Math.round(p.height / IN) : null;

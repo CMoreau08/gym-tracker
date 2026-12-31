@@ -90,9 +90,9 @@ export const actions = {
     const id = await pickExercise();
     if (!id) return;
     const m = mode(), last = state.workouts.length ? newSets(id, 1, state.workouts, state.settings.unit)[0] : null;
-    if (m === 'routine') state.routine.exercises.push({ exerciseId: id, sets: 3 });
+    if (m === 'routine') state.routine.exercises.push({ exerciseId: id, sets: state.settings.sets });
     else if (m === 'edit') state.edit.exercises.push({ exerciseId: id, sets: [{ ...(last ?? newSets(id, 1, [], state.settings.unit)[0]), reps: null }] });
-    else state.active.exercises.push({ exerciseId: id, sets: newSets(id, 3, state.workouts, state.settings.unit) });
+    else state.active.exercises.push({ exerciseId: id, sets: newSets(id, state.settings.sets, state.workouts, state.settings.unit) });
     changed();
     render();
     document.querySelector('main .block:last-of-type')?.scrollIntoView({ block: 'center' });
@@ -126,13 +126,14 @@ export const actions = {
     const s = state.active.exercises[exOf(el)].sets[setOf(el)];
     if (!s.done && !s.reps) { toast('Enter reps first'); return el.closest('.set').querySelector('[data-field=reps]').focus(); }
     s.done = !s.done;
-    if (s.done) startRest(state.settings.rest);
+    if (s.done && state.settings.autoRest) startRest(state.settings.rest);
     saveActive();
     render();
   },
   fewer(el) { const e = state.routine.exercises[exOf(el)]; e.sets = Math.max(1, e.sets - 1); render(); },
   more(el) { const e = state.routine.exercises[exOf(el)]; e.sets = Math.min(20, e.sets + 1); render(); },
 
+  restStart() { startRest(state.settings.rest); },
   restLess() { adjustRest(-15); }, restMore() { adjustRest(15); }, restSkip() { stopRest(); },
 
   async finish() {

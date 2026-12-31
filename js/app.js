@@ -8,7 +8,8 @@ import { reviewView } from './views/review.js';
 import { parseNum } from './units.js';
 import { series, volume } from './stats.js';
 import { drawChart, drawBars } from './chart.js';
-import { getRest, remaining, stopRest, chime, keepAwake } from './timer.js';
+import { getRest, remaining, stopRest, chime, play, keepAwake } from './timer.js';
+import { setWeekStart } from './period.js';
 import { startUpdates, applyUpdate } from './update.js';
 import { fmtClock, fmtDate, fmtVolume } from './ui.js';
 
@@ -22,6 +23,8 @@ export const go = hash => { if (location.hash === hash) render(); else location.
 
 export function render() {
   const { view, id } = route(), m = mode();
+  setLook(state.settings);
+  setWeekStart(state.settings.weekStart);
   if (m && !state[m]) return location.replace('#/workout');
   const views = { workout: homeView, history: () => (id ? workoutView(id) : historyView()), profile: profileView, stats: profileView, exercises: exercisesView, exercise: () => exerciseView(id), review: () => reviewView(id), settings: () => settingsView(Number(localStorage.getItem(LAST_EXPORT))) };
   main.innerHTML = m ? editorView(m) : (views[view] ?? homeView)();
@@ -51,16 +54,17 @@ function tick() {
     document.getElementById('volume').textContent = fmtVolume(volume(state.active, state.settings.unit), state.settings.unit);
   }
   if (rest && rest.endAt <= now) {
-    if (now - rest.endAt < 3000) chime(); // long overdue means the app was closed: no late alarm
+    if (now - rest.endAt < 3000) chime(state.settings.sound); // long overdue means the app was closed: no late alarm
     stopRest();
     return tick();
   }
-  const kind = rest ? 'rest' : state.active && !onActive && route().view !== 'workout' ? 'progress' : '';
+  const kind = rest ? 'rest' : onActive && state.active && !state.settings.autoRest ? 'manual' : state.active && !onActive && route().view !== 'workout' ? 'progress' : '';
   if (bar.dataset.kind !== kind) {
     bar.dataset.kind = kind;
     bar.innerHTML = { '': '',
       rest: `<div id="rest"><i></i><button class="icon" data-act="restLess" aria-label="15 seconds less">−15</button><span><small>Rest</small> <b class="clock"></b></span>
         <button class="icon" data-act="restMore" aria-label="15 seconds more">+15</button><button class="btn" data-act="restSkip">Skip</button></div>`,
+      manual: `<div class="progress"><span>Rest timer</span><button class="btn" data-act="restStart">Start ${fmtClock(state.settings.rest)}</button></div>`,
       progress: '<div class="progress"><span>Workout in progress</span><button class="btn primary" data-act="resume">Resume</button></div>' }[kind];
   }
   if (rest) {
@@ -104,11 +108,17 @@ main.addEventListener('input', e => {
   changed();
 });
 main.addEventListener('focusin', e => { if (e.target.matches('.set input')) e.target.select(); });
+// Every setting a control can change, and how to read its value.
+const SETTINGS = { unit: String, figure: String, theme: String, accent: String, sound: String, autoRest: v => v === 'on', rest: Number, sets: Number, weekStart: Number, goal: v => Number(v) || null };
 main.addEventListener('change', async e => {
-  if (['unit', 'figure'].includes(e.target.name)) await saveSettings({ [e.target.name]: e.target.value });
+  const { name, value } = e.target;
+  if (name === 'sound') play(value); // hear it as you choose it
+  if (SETTINGS[name]) {
+    await saveSettings({ [name]: SETTINGS[name](value) });
+    if (name === 'goal') render(); else setLook(state.settings);
+  }
   if (e.target.name === 'kind') { Object.assign(state.stats, { kind: e.target.value, offset: 0 }); render(); }
   if (e.target.name === 'metric') { state.stats.metric = e.target.value; drawStats(); }
-  if (e.target.name === 'rest') await saveSettings({ rest: Number(e.target.value) });
   if (e.target.id === 'file' && e.target.files[0]) { const [f] = e.target.files; e.target.value = ''; await importFile(f); }
 });
 addEventListener('hashchange', () => { document.querySelectorAll('dialog').forEach(d => d.close()); if (applyUpdate()) return; render(); scrollTo(0, 0); });

@@ -2,7 +2,7 @@ import { state, exercise } from '../state.js';
 import { esc, fmtDate, fmtLength, fmtSet, fmtVolume } from '../ui.js';
 import { volume, prKeys } from '../stats.js';
 import { toKg } from '../units.js';
-import { range, buckets, inRange, totals, streaks, compareTo, trainingDay } from '../period.js';
+import { range, buckets, inRange, totals, streaks, compareTo, trainingDay, weekdayIndex } from '../period.js';
 import { REGIONS, GROUP_NAMES, muscleLoad, levelsOf, groupSets } from '../muscles.js';
 import { bodyMap } from '../body.js';
 import { drawBars } from '../chart.js';
@@ -42,9 +42,9 @@ function ranking(load) {
     ${rest.length ? `<p>Not trained: ${rest.map(m => REGIONS[m].toLowerCase()).join(', ')}.</p>` : ''}`;
 }
 
-/** One square per day of the year, a column per week, Monday at the top. */
+/** One square per day of the year, a column per week. */
 function calendar(r, workouts, unit) {
-  const days = buckets('month', r, []), lead = (new Date(r.start).getDay() + 6) % 7, size = 6.4;
+  const days = buckets('month', r, []), lead = weekdayIndex(r.start), size = 6.4;
   const byDay = days.map(d => inRange(workouts, d)), most = Math.max(1, ...byDay.map(ws => totals(ws, unit).sets));
   return `<svg class="calendar" viewBox="0 0 ${53.2 * size} ${7 * size}" role="img" aria-label="${plural(byDay.filter(ws => ws.length).length, 'training day')} this year">
     ${byDay.map((ws, i) => {
@@ -75,8 +75,8 @@ function favourites(workouts) {
 }
 
 export function statsView() {
-  const { kind, offset, now, r, workouts } = current(), { unit, figure } = state.settings;
-  const first = Math.min(...state.workouts.map(w => w.startedAt)), run = streaks(state.workouts, now);
+  const { kind, offset, now, r, workouts } = current(), { unit, figure, goal } = state.settings;
+  const first = Math.min(...state.workouts.map(w => w.startedAt)), run = streaks(state.workouts, now, goal ?? 1);
   // For a day, compare with the last day trained rather than the day before, which is often a rest day.
   const prevOffset = kind === 'day' ? trainingDay(state.workouts, offset, -1, now) : offset - 1;
   const before = kind === 'life' || prevOffset === null ? null : inRange(state.workouts, range(kind, prevOffset, now));
@@ -99,7 +99,7 @@ export function statsView() {
     ${state.workouts.length ? `<section class="block"><h2>Streaks</h2><dl class="stats">
       <div><dt>Current</dt><dd>${plural(run.weeksNow, 'week')}</dd></div><div><dt>Longest</dt><dd>${plural(run.weeksBest, 'week')}</dd></div>
       <div><dt>Days in a row</dt><dd>${plural(run.daysBest, 'day')}</dd></div></dl>
-      <p>One workout keeps the week's streak going. These count all your workouts.</p></section>` : ''}
+      <p>${goal > 1 ? `A week counts when you reach your goal of ${goal} workouts.` : 'One workout keeps the week\'s streak going.'} These count all your workouts.</p></section>` : ''}
     ${workouts.length ? `
     <section class="block"><div class="section"><h2>${kind === 'day' ? 'Last 14 days' : 'Over time'}</h2><select name="metric" aria-label="Chart">${METRICS.map(([m, label]) =>
       `<option value="${m}" ${m === state.stats.metric ? 'selected' : ''}>${label}</option>`).join('')}</select></div><div id="over-time"></div></section>

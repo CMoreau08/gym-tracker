@@ -4,7 +4,12 @@ import { volume } from './stats.js';
 const date = (y, m, d = 1) => new Date(y, m, d).getTime();
 const parts = t => { const d = new Date(t); return [d.getFullYear(), d.getMonth(), d.getDate()]; };
 const dayStart = (t, add = 0) => { const [y, m, d] = parts(t); return date(y, m, d + add); };
-const weekStart = (t, add = 0) => dayStart(t, add * 7 - (new Date(t).getDay() + 6) % 7); // Monday
+let firstDay = 1;
+/** 1 for Monday, 0 for Sunday. Everything about weeks here follows it. */
+export const setWeekStart = day => { firstDay = day; };
+/** How many days into its week a time falls. */
+export const weekdayIndex = t => (new Date(t).getDay() - firstDay + 7) % 7;
+const weekStart = (t, add = 0) => dayStart(t, add * 7 - weekdayIndex(t));
 const fmt = (t, o) => new Date(t).toLocaleDateString(undefined, o);
 
 /** offset 0 is the current period, -1 the one before. end is exclusive. */
@@ -31,11 +36,11 @@ export const dayOffset = (t, now) => Math.round((dayStart(t) - dayStart(now)) / 
 
 /** One month for the calendar. offset 0 is this month. */
 export function monthGrid(workouts, offset, now) {
-  const r = range('month', offset, now), mine = inRange(workouts, r), monday = weekStart(now);
+  const r = range('month', offset, now), mine = inRange(workouts, r), week = weekStart(now);
   const days = buckets('month', r, []).map((d, i) => ({ number: i + 1, label: fmt(d.start, { weekday: 'long', month: 'long', day: 'numeric' }),
     count: inRange(mine, d).length, offset: dayOffset(d.start, now), today: d.start === dayStart(now) }));
-  return { start: r.start, label: r.label, blanks: (new Date(r.start).getDay() + 6) % 7, days,
-    weekdays: [0, 1, 2, 3, 4, 5, 6].map(i => fmt(dayStart(monday, i), { weekday: 'narrow' })) };
+  return { start: r.start, label: r.label, blanks: weekdayIndex(r.start), days,
+    weekdays: [0, 1, 2, 3, 4, 5, 6].map(i => fmt(dayStart(week, i), { weekday: 'narrow' })) };
 }
 
 /** Age in years from "2000-12-31", or null if that isn't a past date. */
@@ -44,6 +49,15 @@ export function ageOn(birthday, now) {
   if (!y) return null;
   const age = ny - y - (nm + 1 < m || (nm + 1 === m && nd < d) ? 1 : 0);
   return age >= 0 ? age : null;
+}
+
+/** "12 days", "5 months", "1 yr 5 mo". The first day counts as one. */
+export function timeSince(from, now) {
+  const [y, m, d] = parts(from), [ny, nm, nd] = parts(now), many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const months = (ny - y) * 12 + nm - m - (nd < d ? 1 : 0), years = Math.floor(months / 12);
+  if (months < 1) return many(1 - dayOffset(from, now), 'day');
+  if (!years) return many(months, 'month');
+  return months % 12 ? `${years} yr ${months % 12} mo` : many(years, 'year');
 }
 
 /** The offset of the nearest training day before (step -1) or after (step 1) this one, or null. Forward ends at today. */
@@ -96,9 +110,11 @@ function longest(starts, next) {
   return best;
 }
 
-/** A week counts with one workout in it. The current streak isn't broken until a whole week goes by without one. */
-export function streaks(workouts, now) {
-  const weeks = new Set(workouts.map(w => weekStart(w.startedAt)));
+/** A week counts once it has goal workouts in it. The current week can't break a streak, because it isn't over yet. */
+export function streaks(workouts, now, goal = 1) {
+  const count = new Map();
+  for (const w of workouts) { const s = weekStart(w.startedAt); count.set(s, (count.get(s) ?? 0) + 1); }
+  const weeks = new Set([...count].filter(([, n]) => n >= goal).map(([s]) => s));
   let at = weekStart(now), weeksNow = 0;
   if (!weeks.has(at)) at = weekStart(now, -1);
   while (weeks.has(at)) { weeksNow++; at = weekStart(at, -1); }

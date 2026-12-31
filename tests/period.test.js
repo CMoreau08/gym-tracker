@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { range, buckets, inRange, totals, streaks, compareTo, trainingDay, dayOffset, monthGrid, ageOn } from '../js/period.js';
+import { range, buckets, inRange, totals, streaks, compareTo, trainingDay, dayOffset, monthGrid, ageOn, setWeekStart, timeSince } from '../js/period.js';
 import { groupSets, muscleLoad, GROUP_NAMES } from '../js/muscles.js';
 import { BUILTIN } from '../js/exercises.js';
 
@@ -134,4 +134,31 @@ test('the calendar marks days trained and starts on Monday', () => {
 test('day offsets survive clock changes', () => {
   assert.equal(dayOffset(at(2026, 3, 1, 23), NOW), -305);
   assert.equal(dayOffset(NOW, NOW), 0);
+});
+
+test('weeks can start on Sunday', () => {
+  setWeekStart(0);
+  try {
+    assert.deepEqual(day(range('week', 0, NOW).start), [2026, 12, 27, 0]);
+    assert.deepEqual(day(range('week', 0, at(2026, 12, 27, 0)).start), [2026, 12, 27, 0], 'Sunday starts its own week');
+    assert.equal(monthGrid([], 0, NOW).blanks, 2);
+    const ws = [W(at(2026, 12, 26)), W(at(2026, 12, 27))]; // Saturday, then Sunday
+    assert.equal(streaks(ws, NOW).weeksNow, 2);
+    setWeekStart(1);
+    assert.equal(streaks(ws, NOW).weeksNow, 1, 'the same week when it starts on Monday');
+  } finally { setWeekStart(1); }
+});
+
+test('with a weekly goal, only weeks that reach it count', () => {
+  const ws = [W(at(2026, 12, 29)), W(at(2026, 12, 21)), W(at(2026, 12, 23)), W(at(2026, 12, 14)), W(at(2026, 12, 16)), W(at(2026, 12, 8))];
+  assert.equal(streaks(ws, NOW).weeksNow, 4);
+  assert.equal(streaks(ws, NOW, 2).weeksNow, 2, 'this week is not over, so it does not break the streak');
+  assert.equal(streaks([...ws, W(at(2026, 12, 30))], NOW, 2).weeksNow, 3);
+  assert.equal(streaks(ws, NOW, 3).weeksBest, 0);
+});
+
+test('time as a member', () => {
+  const cases = [[at(2026, 12, 31, 9), '1 day'], [at(2026, 12, 25), '7 days'], [at(2026, 12, 1), '31 days'], [at(2026, 11, 30), '1 month'], [at(2026, 7, 31), '5 months'],
+    [at(2026, 1, 1), '11 months'], [at(2025, 12, 31), '1 year'], [at(2025, 7, 16), '1 yr 5 mo'], [at(2024, 12, 30), '2 years']];
+  for (const [from, text] of cases) assert.equal(timeSince(from, NOW), text);
 });

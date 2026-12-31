@@ -25,6 +25,8 @@ async function fresh(opts = {}) {
 }
 const tap = name => page.getByRole('button', { name, exact: true }).first().click();
 const tab = name => page.getByRole('navigation').getByRole('link', { name }).click();
+// Scroll it clear of the bottom bar and tap its label, as a person would.
+const choose = async radio => { await radio.evaluate(el => el.closest('label').scrollIntoView({ block: 'center' })); await radio.locator('xpath=..').click(); };
 const see = text => page.getByText(text).first().waitFor();
 const w = n => page.getByLabel('Weight').nth(n);
 const r = n => page.getByLabel('Reps').nth(n);
@@ -194,7 +196,7 @@ try {
     await page.waitForTimeout(100);
     await page.reload();
     await page.locator('[value=kg]').waitFor({ state: 'attached' });
-    assert.deepEqual(await page.locator('.segment :checked').evaluateAll(els => els.map(e => e.value)), ['kg', 'female']);
+    assert.deepEqual(await page.locator('[name=unit]:checked, [name=figure]:checked').evaluateAll(els => els.map(e => e.value).sort()), ['female', 'kg']);
     await shot('settings');
     await open();
     await page.locator('.body image[href*="female-back"]').first().waitFor({ state: 'attached' });
@@ -210,7 +212,7 @@ try {
     await see('490 kg');
     await shot('history');
     await tab('Settings');
-    await page.getByRole('radio', { name: 'lb' }).check({ force: true });
+    await choose(page.getByRole('radio', { name: 'lb' }));
     await tab('History');
     await see('145 lb × 8');
   });
@@ -229,7 +231,7 @@ try {
     await overflow('stats');
     await page.getByLabel('Chart').selectOption('reps');
     await see(/^22 reps$/);
-    await page.getByRole('radio', { name: 'Day', exact: true }).check({ force: true });
+    await choose(page.getByRole('radio', { name: 'Day', exact: true }));
     await see('Today');
     assert.equal(await tile('Workouts'), '2');
     await see('Last 14 days');
@@ -237,13 +239,13 @@ try {
     assert.equal(await page.getByRole('button', { name: 'Earlier' }).isDisabled(), true, 'no earlier training day');
     await overflow('day');
     for (const kind of ['Month', 'Year', 'Lifetime']) {
-      await page.getByRole('radio', { name: kind }).check({ force: true });
+      await choose(page.getByRole('radio', { name: kind }));
       await page.waitForFunction(k => document.querySelector('[name=kind]:checked').value === k, { Month: 'month', Year: 'year', Lifetime: 'life' }[kind]);
       assert.equal(await tile('Workouts'), '2', kind);
       await overflow(kind);
     }
     assert.equal(await page.getByRole('button', { name: 'Earlier' }).count(), 0, 'lifetime has nowhere to go');
-    await page.getByRole('radio', { name: 'Week' }).check({ force: true });
+    await choose(page.getByRole('radio', { name: 'Week' }));
     assert.equal(await page.getByRole('button', { name: 'Later' }).isDisabled(), true);
     await tap('Earlier');
     await see(/No workouts/);
@@ -316,6 +318,67 @@ try {
     assert.deepEqual(await top(), ['Bench Press (Barbell)', 'Squat (Barbell)']);
   });
 
+  await step('weekly goal and time as a member', async () => {
+    await tab('Profile');
+    await page.getByLabel('Weekly goal').selectOption('2');
+    await see('Goal reached: 2 of 2 workouts this week.');
+    await see('A week counts when you reach your goal of 2 workouts.');
+    await page.getByLabel('Weekly goal').selectOption('4');
+    await see('2 of 4 workouts this week. 2 to go.');
+    assert.equal(await page.locator('.goal i.on').count(), 2);
+    assert.equal((await page.locator('.profile div', { has: page.getByText('Member for', { exact: true }) }).locator('dd').innerText()), '1 day');
+    await overflow('goal');
+  });
+
+  await step('look, sounds, timer, sets and week settings', async () => {
+    const root = name => page.evaluate(n => document.documentElement.dataset[n], name);
+    const css = (sel, prop) => page.locator(sel).first().evaluate((el, p) => getComputedStyle(el)[p], prop);
+    const pick = (group, name) => choose(page.getByRole('group', { name: group }).getByRole('radio', { name, exact: true }));
+    await tab('Settings');
+    assert.equal(await root('theme'), 'light');
+    await pick('Appearance', 'Dark');
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+    assert.equal(await css('body', 'backgroundColor'), 'rgb(0, 0, 0)');
+    await pick('Accent color', 'Green');
+    await page.waitForFunction(() => document.documentElement.dataset.accent === 'green');
+    await pick('Timer sound', 'Bell');
+    await pick('Start after each set', 'Off');
+    await page.getByLabel('Sets for a new exercise').selectOption('5');
+    await pick('Week starts on', 'Sunday');
+    await overflow('settings');
+    await shot('settings');
+    // The look has to be right in the very first paint, before any data is read.
+    await page.route('**/js/app.js', r => r.abort());
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    assert.deepEqual([await root('theme'), await root('accent')], ['dark', 'green']);
+    await page.unroute('**/js/app.js');
+    errors.length = 0; // the script blocked just above
+    await page.reload();
+    await page.locator('main h1').waitFor();
+    assert.deepEqual(await page.locator('main :checked').evaluateAll(els => els.map(e => e.value).filter(v => ['dark', 'green', 'bell', 'off', '5', '0'].includes(v)).sort()), ['0', '5', 'bell', 'dark', 'green', 'off']);
+    await tab('Profile');
+    assert.equal(await page.locator('.days small').first().innerText(), 'S');
+    await tab('Workout');
+    await tap('Start empty workout');
+    await add('deadlift barbell');
+    await page.locator('[data-set]').first().waitFor();
+    assert.equal(await page.locator('[data-set]').count(), 5);
+    await w(0).fill('100'); await r(0).fill('5'); await check(0);
+    await page.locator('.set.done').waitFor();
+    assert.equal(await page.locator('#rest').count(), 0, 'the timer waits to be started');
+    await tap('Start 1:30');
+    await page.locator('#rest').waitFor();
+    await tap('Skip');
+    await tap('Discard workout');
+    await page.locator('dialog').getByRole('button', { name: 'Discard' }).click();
+    await tab('Settings');
+    await pick('Appearance', 'Automatic');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+  });
+
   await step('export, wipe, import', async () => {
     await tab('Settings');
     const [dl] = await Promise.all([page.waitForEvent('download'), tap('Export')]);
@@ -341,6 +404,7 @@ try {
     assert.equal(await page.locator('.suggested .star[aria-pressed=true]').count(), 2, 'stars come back from a backup');
     await tab('Profile');
     await see('5 ft 10 in');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), 'green', 'the look comes back too');
     await tab('History');
     await cards(2);
   });

@@ -185,3 +185,12 @@ test('height reads naturally in both units', () => {
   assert.equal(fmtHeight(182.8, 'lb'), '6 ft 0 in', 'never 5 ft 12 in');
   assert.equal(fmtHeight(177.8, 'kg'), '178 cm');
 });
+
+test('backups keep every preference and refuse impossible ones', () => {
+  const make = more => makeBackup({ workouts: [], routines: [], exercises: [], settings: { unit: 'lb', rest: 90, ...more } });
+  const all = { theme: 'dark', accent: 'green', sound: 'bell', autoRest: false, sets: 4, weekStart: 0, goal: 5 };
+  assert.deepEqual(parseBackup(make(all)).settings, { unit: 'lb', rest: 90, ...all });
+  assert.equal(parseBackup(make({ goal: null })).settings.goal, null);
+  for (const bad of [{ theme: 'x' }, { accent: '"><b>' }, { sound: 'constructor' }, { autoRest: 1 }, { sets: 0 }, { sets: 1.5 }, { weekStart: 3 }, { goal: 9 }])
+    assert.throws(() => parseBackup(make(bad)), /damaged/, JSON.stringify(bad));
+});

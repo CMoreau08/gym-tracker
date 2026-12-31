@@ -112,15 +112,30 @@ export function exerciseView(id) {
       ${inUse(id) ? '' : '<button class="btn danger" data-act="deleteExercise">Delete</button>'}</div>` : ''}</div>`;
 }
 
+const ACCENTS = [['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['orange', 'Orange'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple']];
+
 export function settingsView(lastExport) {
-  const { unit, rest, figure } = state.settings, n = state.workouts.length;
-  const choice = (name, options, current) => `<div class="segment">${options.map(([value, label]) =>
-    `<label><input type="radio" name="${name}" value="${value}" ${value === current ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
+  const { unit, rest, figure, theme, accent, sound, autoRest, sets, weekStart } = state.settings, n = state.workouts.length;
+  const radio = (name, value, current) => `<input type="radio" name="${name}" value="${value}" ${value === current ? 'checked' : ''}>`;
+  const choice = (title, name, options, current) => `<fieldset class="option"><legend>${title}</legend><div class="segment">${options.map(([value, label]) =>
+    `<label>${radio(name, value, current)}<span>${label}</span></label>`).join('')}</div></fieldset>`;
+  const select = (title, name, options, current) => `<label class="option section">${title}<select name="${name}">${options.map(([value, label]) =>
+    `<option value="${value}" ${value === current ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
+  const times = [...new Set([30, 45, 60, 90, 120, 150, 180, 240, 300, rest])].sort((a, b) => a - b).map(s => [s, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`]);
   return `<h1>Settings</h1>
-    <section class="block"><h2>Units</h2>${choice('unit', [['lb', 'lb'], ['kg', 'kg']], unit)}</section>
-    <section class="block"><h2>Body diagram</h2>${choice('figure', [['male', 'Male'], ['female', 'Female']], figure)}</section>
-    <section class="block"><label class="section"><h2>Rest timer</h2><select name="rest">${[...new Set([30, 45, 60, 90, 120, 150, 180, 240, 300, rest])].sort((a, b) => a - b).map(s =>
-      `<option value="${s}" ${s === rest ? 'selected' : ''}>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</option>`).join('')}</select></label></section>
+    <section class="block"><h2>Look</h2>
+      ${choice('Appearance', 'theme', [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], theme)}
+      <fieldset class="option"><legend>Accent color</legend><div class="accents">${ACCENTS.map(([value, label]) =>
+        `<label>${radio('accent', value, accent)}<i data-accent="${value}"></i><span>${label}</span></label>`).join('')}</div></fieldset>
+      ${choice('Body diagram', 'figure', [['male', 'Male'], ['female', 'Female']], figure)}</section>
+    <section class="block"><h2>Rest timer</h2>
+      ${select('Length', 'rest', times, rest)}
+      ${choice('Start after each set', 'autoRest', [['on', 'On'], ['off', 'Off']], autoRest ? 'on' : 'off')}
+      ${choice('Timer sound', 'sound', [['off', 'Off'], ['beep', 'Beep'], ['bell', 'Bell'], ['horn', 'Horn']], sound)}</section>
+    <section class="block"><h2>Workouts</h2>
+      ${choice('Units', 'unit', [['lb', 'lb'], ['kg', 'kg']], unit)}
+      ${select('Sets for a new exercise', 'sets', Array.from({ length: 10 }, (_, i) => [i + 1, i + 1]), sets)}
+      ${choice('Week starts on', 'weekStart', [[0, 'Sunday'], [1, 'Monday']], weekStart)}</section>
     <section class="block"><h2>Backup</h2>
       <p>Your ${n} ${n === 1 ? 'workout is' : 'workouts are'} stored only on this device. Export a copy now and then and keep it somewhere safe.</p>
       <p>Last export: ${lastExport ? fmtDate(lastExport) : 'never'}</p>

@@ -36,16 +36,31 @@ export async function keepAwake() {
   try { lock = await navigator.wakeLock?.request('screen'); if (!getRest()) stopRest(); } catch { /* refused */ }
 }
 
-export function chime() {
-  navigator.vibrate?.([200, 100, 200]);
-  if (audio?.state !== 'running') return;
-  [0, 0.25, 0.5].forEach(at => {
+// Each note: when it starts, pitch, length, wave shape.
+const SOUNDS = {
+  off: [],
+  beep: [[0, 880, .2, 'sine'], [.25, 880, .2, 'sine'], [.5, 880, .2, 'sine']],
+  bell: [[0, 1047, 1.4, 'sine'], [0, 2093, .7, 'sine'], [.45, 1319, 1.4, 'sine'], [.45, 2637, .7, 'sine']],
+  horn: [[0, 220, .3, 'sawtooth'], [.4, 220, .7, 'sawtooth']],
+};
+
+/** Play a sound now. From a tap this also works before any timer has run. */
+export function play(sound) {
+  try { audio ??= new AudioContext(); } catch { return; }
+  const notes = () => SOUNDS[sound].forEach(([at, pitch, length, type]) => {
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
-    o.frequency.value = 880;
-    g.gain.setValueAtTime(0.3, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.type = type;
+    o.frequency.value = pitch;
+    g.gain.setValueAtTime(0.25, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + length);
     o.connect(g).connect(audio.destination);
     o.start(t);
-    o.stop(t + 0.2);
+    o.stop(t + length);
   });
+  if (audio.state === 'running') notes(); else audio.resume().then(notes).catch(() => {});
+}
+
+export function chime(sound) {
+  navigator.vibrate?.([200, 100, 200]);
+  if (audio?.state === 'running') play(sound);
 }

@@ -17,6 +17,14 @@ const isRoutine = r => str(r.id) && typeof r.name === 'string'
   && all(r.exercises, e => str(e.exerciseId) && Number.isInteger(e.sets) && e.sets > 0 && e.sets <= 100);
 const isExercise = e => str(e.id) && str(e.name) && MUSCLES.includes(e.muscle);
 
+const oneOf = (...list) => x => list.includes(x), upTo = max => x => Number.isInteger(x) && x >= 1 && x <= max;
+// Preferences added over time. Older backups lack them, which is fine.
+const OPTIONAL = {
+  figure: oneOf('male', 'female'), theme: oneOf('auto', 'light', 'dark'), accent: oneOf('blue', 'teal', 'green', 'orange', 'red', 'pink', 'purple'),
+  sound: oneOf('off', 'beep', 'bell', 'horn'), autoRest: oneOf(true, false), sets: upTo(10), weekStart: oneOf(0, 1), goal: x => x === null || upTo(7)(x),
+  starred: x => all(x, str), profile: x => isProfile(x),
+};
+
 const isProfile = p => p !== null && typeof p === 'object'
   && [p.name, p.birthday].every(x => x === undefined || typeof x === 'string') && [p.height, p.weight].every(x => x === undefined || num(x))
   && (p.birthday === undefined || /^\d{4}-\d\d-\d\d$/.test(p.birthday)) && (p.weight === undefined || unit(p.unit));
@@ -28,9 +36,7 @@ export function parseBackup(text) {
   if (d.version !== 1) throw new Error('That backup was made by a newer version of this app.');
   if (!all(d.workouts, isWorkout) || !all(d.routines, isRoutine) || !all(d.exercises, isExercise)
     || !unit(d.settings?.unit) || !num(d.settings?.rest)
-    || ![undefined, 'male', 'female'].includes(d.settings.figure)
-    || (d.settings.profile !== undefined && !isProfile(d.settings.profile))
-    || (d.settings.starred !== undefined && !all(d.settings.starred, str)))
+    || Object.entries(OPTIONAL).some(([k, ok]) => d.settings[k] !== undefined && !ok(d.settings[k])))
     throw new Error('That backup is damaged, so nothing was imported.');
   const { workouts, routines, exercises, settings } = d;
   return { workouts, routines, exercises, settings };
